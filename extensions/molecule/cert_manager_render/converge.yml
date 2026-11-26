@@ -5,9 +5,11 @@
 - name: render the cert_manager manifests
   hosts: localhost
   gather_facts: false
+  become: false
   vars:
+    _molecule_checkout_id: "{{ (lookup('ansible.builtin.env', 'MOLECULE_PROJECT_DIRECTORY') | ansible.builtin.to_uuid)[:8] }}"
     cert_manager_apply: false
-    cert_manager_manifest_dir: /tmp/molecule-ak1ra-certificate-cert-manager/manifests
+    cert_manager_manifest_dir: "/tmp/molecule-ak1ra-certificate-cert-manager-{{ _molecule_checkout_id }}/manifests"
     cert_manager_acme_email: molecule@example.invalid
     cert_manager_cluster_issuers:
       - name: letsencrypt-prod
@@ -22,6 +24,9 @@
         server: https://acme-staging-v02.api.letsencrypt.org/directory
         solver:
           cloudflare:
+            # Same token and secret_name as letsencrypt-prod to verify shared
+            # managed Secret deduplication does not trigger a false collision.
+            api_token: molecule-cloudflare-token
             secret_name: cloudflare-main
       - name: letsencrypt-http01
         server: https://acme-v02.api.letsencrypt.org/directory

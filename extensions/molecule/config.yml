@@ -47,6 +47,7 @@ scenario:
     # Remove leftovers from a failed run before creating the scenario's own
     # containers.  The destroy play only touches localhost.
     - destroy
+    - syntax
     - create
     - prepare
     - converge

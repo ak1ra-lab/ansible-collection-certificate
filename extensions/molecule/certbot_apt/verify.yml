@@ -5,6 +5,7 @@
 - name: verify the certbot apt installation and issued certificate
   hosts: all
   gather_facts: false
+  become: true
   vars:
     _certbot_name: molecule-certbot.test
     _certbot_live: /etc/letsencrypt/live/molecule-certbot.test

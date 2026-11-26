@@ -4,10 +4,14 @@
 - name: verify the acme-dns registration teardown
   hosts: localhost
   gather_facts: false
+  become: false
+  vars:
+    _molecule_checkout_id: "{{ (lookup('ansible.builtin.env', 'MOLECULE_PROJECT_DIRECTORY') | ansible.builtin.to_uuid)[:8] }}"
+    _acme_dns_register_dir: "/tmp/molecule-ak1ra-certificate-acme-dns-register-{{ _molecule_checkout_id }}"
   tasks:
     - name: collect the fixture directory
       ansible.builtin.stat:
-        path: /tmp/molecule-ak1ra-certificate-acme-dns-register
+        path: "{{ _acme_dns_register_dir }}"
       register: _acme_dns_register_absent
 
     - name: assert the fixture directory is gone

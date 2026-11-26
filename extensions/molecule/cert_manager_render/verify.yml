@@ -5,8 +5,10 @@
 - name: verify the rendered cert_manager manifests
   hosts: localhost
   gather_facts: false
+  become: false
   vars:
-    _cert_manager_dir: /tmp/molecule-ak1ra-certificate-cert-manager/manifests
+    _molecule_checkout_id: "{{ (lookup('ansible.builtin.env', 'MOLECULE_PROJECT_DIRECTORY') | ansible.builtin.to_uuid)[:8] }}"
+    _cert_manager_dir: "/tmp/molecule-ak1ra-certificate-cert-manager-{{ _molecule_checkout_id }}/manifests"
     _cert_manager_files:
       - secret-cloudflare-main.yaml
       - secret-zerossl-eab.yaml

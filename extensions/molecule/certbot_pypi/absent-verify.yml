@@ -5,6 +5,7 @@
 - name: verify the certbot PyPI teardown
   hosts: all
   gather_facts: false
+  become: true
   tasks:
     - name: collect the teardown paths
       ansible.builtin.stat:

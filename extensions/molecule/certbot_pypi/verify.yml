@@ -5,6 +5,7 @@
 - name: verify the certbot PyPI installation
   hosts: all
   gather_facts: false
+  become: true
   vars:
     _certbot_bin: /var/lib/certbot/venv/bin/certbot
     _certbot_credentials: /etc/letsencrypt/credentials/cloudflare.ini

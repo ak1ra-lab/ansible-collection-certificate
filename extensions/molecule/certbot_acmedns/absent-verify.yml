@@ -4,6 +4,9 @@
 - name: verify the certbot acme-dns teardown
   hosts: all
   gather_facts: false
+  become: true
+  vars:
+    _molecule_checkout_id: "{{ (lookup('ansible.builtin.env', 'MOLECULE_PROJECT_DIRECTORY') | ansible.builtin.to_uuid)[:8] }}"
   tasks:
     - name: collect the teardown paths
       ansible.builtin.stat:
@@ -26,11 +29,11 @@
         label: "{{ item.item }}"
 
     - name: collect the controller credentials directory
-      ansible.builtin.stat:
-        path: /tmp/molecule-ak1ra-certificate-certbot-acmedns
-      register: _certbot_acmedns_absent_controller
-      delegate_to: localhost
       become: false
+      delegate_to: localhost
+      ansible.builtin.stat:
+        path: "/tmp/molecule-ak1ra-certificate-certbot-acmedns-{{ _molecule_checkout_id }}"
+      register: _certbot_acmedns_absent_controller
 
     - name: assert the controller credentials are gone
       ansible.builtin.assert:

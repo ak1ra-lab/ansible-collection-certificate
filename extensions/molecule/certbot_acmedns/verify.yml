@@ -1,15 +1,14 @@
 ---
-# certbot_acmedns scenario - invoke the auth hook as certbot would and assert
-# that each validation domain uses its own acme-dns account.
+# certbot_acmedns scenario - assert the rendered acme-dns credentials and auth
+# hook permissions and contents.
 
 - name: verify the acme-dns auth hook
   hosts: all
   gather_facts: false
+  become: true
   vars:
-    _certbot_acmedns_dir: /tmp/molecule-ak1ra-certificate-certbot-acmedns
     _certbot_hook: /etc/letsencrypt/acmedns/acmedns-auth.py
     _certbot_storage: /etc/letsencrypt/credentials/acmedns.json
-    _certbot_requests: "{{ _certbot_acmedns_dir }}/requests.jsonl"
   tasks:
     - name: collect the acme-dns files
       ansible.builtin.stat:

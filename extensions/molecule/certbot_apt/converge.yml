@@ -5,6 +5,7 @@
 - name: obtain a certificate with the apt certbot package
   hosts: all
   gather_facts: true
+  become: true
   vars:
     certbot_install_source: apt
     certbot_email: molecule@example.invalid

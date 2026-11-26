@@ -7,8 +7,14 @@
 # managed-node containers and its sequence has no create/destroy steps.
 
 scenario:
+  converge_sequence:
+    - dependency
+    - prepare
+    - converge
   test_sequence:
     - dependency
+    - cleanup
+    - syntax
     - prepare
     - converge
     - idempotence

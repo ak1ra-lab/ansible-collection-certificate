@@ -5,15 +5,19 @@
 - name: verify the cert_manager render teardown
   hosts: localhost
   gather_facts: false
+  become: false
+  vars:
+    _molecule_checkout_id: "{{ (lookup('ansible.builtin.env', 'MOLECULE_PROJECT_DIRECTORY') | ansible.builtin.to_uuid)[:8] }}"
+    _cert_manager_dir: "/tmp/molecule-ak1ra-certificate-cert-manager-{{ _molecule_checkout_id }}"
   tasks:
     - name: collect the render directory
       ansible.builtin.stat:
-        path: /tmp/molecule-ak1ra-certificate-cert-manager
+        path: "{{ _cert_manager_dir }}"
       register: _cert_manager_teardown
 
     - name: assert the render directory is gone
       ansible.builtin.assert:
         that:
           - not _cert_manager_teardown.stat.exists
-        fail_msg: "/tmp/molecule-ak1ra-certificate-cert-manager must be removed"
+        fail_msg: "{{ _cert_manager_dir }} must be removed"
         quiet: true

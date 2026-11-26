@@ -6,6 +6,7 @@
 - name: exercise the certbot deploy hook
   hosts: all
   gather_facts: false
+  become: true
   tasks:
     - name: clear the deploy hook log
       ansible.builtin.file:

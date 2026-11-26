@@ -3,11 +3,12 @@
 # acme-dns /update API on 127.0.0.1:8056.
 
 - name: run the shared container preparation
-  import_playbook: ../shared/prepare.yml
+  ansible.builtin.import_playbook: ../shared/prepare.yml
 
 - name: prepare the fake acme-dns API
   hosts: all
   gather_facts: false
+  become: true
   vars:
     _certbot_acmedns_dir: /tmp/molecule-ak1ra-certificate-certbot-acmedns
   tasks:
@@ -60,9 +61,12 @@
 
     - name: start the fake acme-dns API
       ansible.builtin.shell:
-        cmd: >-
-          nohup python3 {{ _certbot_acmedns_dir }}/fake-acmedns.py
-          > {{ _certbot_acmedns_dir }}/server.log 2>&1 &
+        cmd: |
+          if [ -f {{ _certbot_acmedns_dir }}/server.pid ] && kill -0 "$(cat {{ _certbot_acmedns_dir }}/server.pid)" 2>/dev/null; then
+            exit 0
+          fi
+          nohup python3 {{ _certbot_acmedns_dir }}/fake-acmedns.py \
+            > {{ _certbot_acmedns_dir }}/server.log 2>&1 &
           echo $! > {{ _certbot_acmedns_dir }}/server.pid
         chdir: "{{ _certbot_acmedns_dir }}"
       changed_when: true
@@ -76,8 +80,10 @@
 - name: seed the persisted acme-dns credentials on the controller
   hosts: localhost
   gather_facts: false
+  become: false
   vars:
-    _certbot_acmedns_dir: /tmp/molecule-ak1ra-certificate-certbot-acmedns
+    _molecule_checkout_id: "{{ (lookup('ansible.builtin.env', 'MOLECULE_PROJECT_DIRECTORY') | ansible.builtin.to_uuid)[:8] }}"
+    _certbot_acmedns_dir: "/tmp/molecule-ak1ra-certificate-certbot-acmedns-{{ _molecule_checkout_id }}"
   tasks:
     - name: create the controller credentials directory
       ansible.builtin.file:

@@ -6,6 +6,7 @@
 - name: exercise the certbot acme-dns auth hook
   hosts: all
   gather_facts: false
+  become: true
   vars:
     _certbot_acmedns_dir: /tmp/molecule-ak1ra-certificate-certbot-acmedns
     _certbot_hook: /etc/letsencrypt/acmedns/acmedns-auth.py

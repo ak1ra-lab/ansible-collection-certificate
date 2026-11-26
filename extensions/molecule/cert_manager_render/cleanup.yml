@@ -4,8 +4,11 @@
 - name: tear down the cert_manager render fixtures
   hosts: localhost
   gather_facts: false
+  become: false
+  vars:
+    _molecule_checkout_id: "{{ (lookup('ansible.builtin.env', 'MOLECULE_PROJECT_DIRECTORY') | ansible.builtin.to_uuid)[:8] }}"
   tasks:
     - name: remove the render directory
       ansible.builtin.file:
-        path: /tmp/molecule-ak1ra-certificate-cert-manager
+        path: "/tmp/molecule-ak1ra-certificate-cert-manager-{{ _molecule_checkout_id }}"
         state: absent

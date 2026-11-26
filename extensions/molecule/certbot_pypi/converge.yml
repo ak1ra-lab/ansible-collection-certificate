@@ -5,6 +5,7 @@
 - name: install certbot from PyPI
   hosts: all
   gather_facts: true
+  become: true
   vars:
     certbot_install_source: pypi
     certbot_dns_provider: cloudflare

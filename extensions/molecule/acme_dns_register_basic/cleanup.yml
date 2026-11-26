@@ -5,8 +5,10 @@
 - name: tear down the acme-dns registration fixtures
   hosts: localhost
   gather_facts: false
+  become: false
   vars:
-    _acme_dns_register_dir: /tmp/molecule-ak1ra-certificate-acme-dns-register
+    _molecule_checkout_id: "{{ (lookup('ansible.builtin.env', 'MOLECULE_PROJECT_DIRECTORY') | ansible.builtin.to_uuid)[:8] }}"
+    _acme_dns_register_dir: "/tmp/molecule-ak1ra-certificate-acme-dns-register-{{ _molecule_checkout_id }}"
   tasks:
     - name: stop the fake acme-dns registration API
       ansible.builtin.shell:

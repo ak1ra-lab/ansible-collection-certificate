@@ -5,13 +5,15 @@
 - name: render the acme-dns credentials and auth hook
   hosts: all
   gather_facts: true
+  become: true
   vars:
+    _molecule_checkout_id: "{{ (lookup('ansible.builtin.env', 'MOLECULE_PROJECT_DIRECTORY') | ansible.builtin.to_uuid)[:8] }}"
     certbot_install_source: none
     certbot_bin: /bin/true
     certbot_dns_provider: acmedns
     # No explicit accounts: the role must load the persisted registry written
     # by acme_dns_register (seeded by prepare.yml on the controller).
-    certbot_acmedns_credentials_dir: /tmp/molecule-ak1ra-certificate-certbot-acmedns/controller
+    certbot_acmedns_credentials_dir: "/tmp/molecule-ak1ra-certificate-certbot-acmedns-{{ _molecule_checkout_id }}/controller"
   tasks:
     - name: include the certbot role
       ansible.builtin.include_role:
@@ -24,8 +26,10 @@
 - name: reuse the persisted acme-dns accounts on a managed node
   hosts: all
   gather_facts: false
+  become: true
   vars:
-    _certbot_acmedns_dir: /tmp/molecule-ak1ra-certificate-certbot-acmedns
+    _molecule_checkout_id: "{{ (lookup('ansible.builtin.env', 'MOLECULE_PROJECT_DIRECTORY') | ansible.builtin.to_uuid)[:8] }}"
+    _certbot_acmedns_dir: "/tmp/molecule-ak1ra-certificate-certbot-acmedns-{{ _molecule_checkout_id }}"
   tasks:
     - name: include the acme_dns_register role
       ansible.builtin.include_role:

@@ -4,6 +4,7 @@
 - name: destroy the scenario test containers
   hosts: localhost
   gather_facts: false
+  become: false
   vars:
     _molecule_container_runtime: "{{ lookup('ansible.builtin.env', 'MOLECULE_CONTAINER_RUNTIME') | default('podman', true) }}"
   tasks:

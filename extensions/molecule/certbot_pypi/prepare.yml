@@ -2,4 +2,4 @@
 # certbot_pypi scenario - shared container preparation only.
 
 - name: run the shared container preparation
-  import_playbook: ../shared/prepare.yml
+  ansible.builtin.import_playbook: ../shared/prepare.yml

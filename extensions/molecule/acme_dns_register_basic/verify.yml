@@ -5,8 +5,12 @@
 - name: verify the acme-dns account registry
   hosts: localhost
   gather_facts: false
+  become: false
   vars:
-    _acme_dns_register_dir: /tmp/molecule-ak1ra-certificate-acme-dns-register
+    _molecule_checkout_id: "{{ (lookup('ansible.builtin.env', 'MOLECULE_PROJECT_DIRECTORY') | ansible.builtin.to_uuid)[:8] }}"
+    _acme_dns_register_dir: "/tmp/molecule-ak1ra-certificate-acme-dns-register-{{ _molecule_checkout_id }}"
+    _acme_dns_register_port: "{{ 18000 + ((_molecule_checkout_id | int(base=16)) % 1000) }}"
+    _acme_dns_register_url: "http://127.0.0.1:{{ _acme_dns_register_port }}"
     _acme_dns_register_registry: "{{ _acme_dns_register_dir }}/controller/acme_dns_credentials.yml"
   tasks:
     - name: collect the registry file
@@ -35,7 +39,7 @@
     - name: assert the registry has one account per validation domain
       ansible.builtin.assert:
         that:
-          - _acme_dns_register_registry_data.acme_dns_register_server_url == 'http://127.0.0.1:8057'
+          - _acme_dns_register_registry_data.acme_dns_register_server_url == _acme_dns_register_url
           - _acme_dns_register_registry_data.acme_dns_register_accounts | length == 2
           - "'example.com' in _acme_dns_register_registry_data.acme_dns_register_accounts"
           - "'www.example.com' in _acme_dns_register_registry_data.acme_dns_register_accounts"

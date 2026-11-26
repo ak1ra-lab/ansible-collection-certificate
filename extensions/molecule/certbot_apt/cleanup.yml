@@ -5,6 +5,7 @@
 - name: tear down the certbot apt fixtures
   hosts: all
   gather_facts: false
+  become: true
   ignore_unreachable: true
   vars:
     _certbot_pebble_dir: /tmp/molecule-ak1ra-certificate-certbot-pebble
@@ -23,9 +24,10 @@
       failed_when: false
 
     - name: disable the certbot timer
-      ansible.builtin.command:
-        argv: [systemctl, disable, --now, certbot.timer]
-      changed_when: false
+      ansible.builtin.systemd_service:
+        name: certbot.timer
+        enabled: false
+        state: stopped
       failed_when: false
 
     - name: remove the certbot state and Pebble fixtures
@@ -53,6 +55,5 @@
         purge: true
 
     - name: reload the systemd manager configuration
-      ansible.builtin.command:
-        argv: [systemctl, daemon-reload]
-      changed_when: false
+      ansible.builtin.systemd_service:
+        daemon_reload: true

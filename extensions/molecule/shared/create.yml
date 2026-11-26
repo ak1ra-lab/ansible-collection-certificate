@@ -9,6 +9,7 @@
 - name: create the scenario test containers
   hosts: localhost
   gather_facts: false
+  become: false
   vars:
     _molecule_container_runtime: "{{ lookup('ansible.builtin.env', 'MOLECULE_CONTAINER_RUNTIME') | default('podman', true) }}"
   tasks:
@@ -66,14 +67,14 @@
     # command.  "degraded" is a healthy state inside these containers (some
     # units cannot start without a full host), so it is accepted.
     - name: wait for systemd to finish booting
-      ansible.builtin.command: systemctl is-system-running --wait # noqa: command-instead-of-module
-      register: _systemd_state
-      changed_when: false
-      failed_when: _systemd_state.stdout not in ['running', 'degraded']
-      until: _systemd_state.stdout in ['running', 'degraded']
-      retries: 30
-      delay: 2
       delegate_to: "{{ item }}"
+      ansible.builtin.command: systemctl is-system-running --wait # noqa: command-instead-of-module
       loop: "{{ groups['test_resources'] }}"
       loop_control:
         label: "{{ item }}"
+      register: _systemd_state
+      until: _systemd_state.stdout in ['running', 'degraded']
+      retries: 30
+      delay: 2
+      changed_when: false
+      failed_when: _systemd_state.stdout not in ['running', 'degraded']

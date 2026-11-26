@@ -5,6 +5,7 @@
 - name: tear down the certbot acme-dns fixtures
   hosts: all
   gather_facts: false
+  become: true
   ignore_unreachable: true
   vars:
     _certbot_acmedns_dir: /tmp/molecule-ak1ra-certificate-certbot-acmedns
@@ -34,8 +35,10 @@
 - name: remove the persisted acme-dns controller credentials
   hosts: localhost
   gather_facts: false
+  become: false
   vars:
-    _certbot_acmedns_dir: /tmp/molecule-ak1ra-certificate-certbot-acmedns
+    _molecule_checkout_id: "{{ (lookup('ansible.builtin.env', 'MOLECULE_PROJECT_DIRECTORY') | ansible.builtin.to_uuid)[:8] }}"
+    _certbot_acmedns_dir: "/tmp/molecule-ak1ra-certificate-certbot-acmedns-{{ _molecule_checkout_id }}"
   tasks:
     - name: remove the persisted controller credentials
       ansible.builtin.file:
