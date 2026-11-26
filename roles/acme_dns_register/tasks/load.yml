@@ -16,7 +16,7 @@
   ansible.builtin.set_fact:
     _acme_dns_register_output_dir: >-
       {{ (acme_dns_register_credentials_dir | default('', true)
-          or (playbook_dir ~ '/host_vars/' ~ inventory_hostname))
+          or ('%s/host_vars/%s' | format(playbook_dir, inventory_hostname)))
          | ansible.builtin.regex_replace('/+$', '') }}
 
 # The registry lives on the controller (playbook_dir or a custom controller
@@ -35,6 +35,7 @@
 
 - name: load the persisted acme-dns account registry
   when: _acme_dns_register_registry_file | length > 0
+  no_log: true
   ansible.builtin.include_vars:
     file: "{{ _acme_dns_register_registry_file }}"
     name: _acme_dns_register_file

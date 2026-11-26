@@ -3,7 +3,7 @@
 > The canonical variable reference is generated from
 > [`meta/argument_specs.yml`](meta/argument_specs.yml) in the collection documentation.
 
-Registers one [acme-dns](https://github.com/joohoi/acme-dns) account per
+Registers one [acme-dns](https://github.com/acme-dns/acme-dns) account per
 **validation domain**, persists the resulting domain -> account mapping to a
 host_vars directory, and creates the required `_acme-challenge` CNAME records.
 
@@ -32,7 +32,7 @@ account.
    `acme_dns_credentials.yaml` from an earlier version); registers missing
    domains with `POST /register`. When both files exist, the `.yml` registry
    wins. The `.yaml` name is only a migration fallback for registries written
-   by `ak1ra_lab.general` 0.3.x or certificate 0.1.0; once a run has written
+   by `ak1ra_lab.general` 0.3.x; once a run has written
    `.yml`, the old file is no longer read and can be removed manually.
 3. Persists the complete registry to
    `<credentials_dir>/acme_dns_credentials.yml` (mode `0600`):
@@ -88,6 +88,29 @@ When the role is invoked with `include_role`/`import_role` and `vars:` (role
 parameters), Ansible gives those parameters precedence over `set_fact` inside
 the role, so the input-named facts cannot be relied on for the result. Read the
 `effective_*` facts in that case; `ak1ra_lab.certificate.certbot` does so.
+
+## Example Playbook
+
+```yaml
+---
+- name: Register acme-dns accounts
+  hosts: web
+  gather_facts: false
+  become: false
+  roles:
+    - role: ak1ra_lab.certificate.acme_dns_register
+      vars:
+        acme_dns_register_server_url: https://auth.acme-dns.example.com:6443
+        acme_dns_register_acme_domains:
+          - example.com
+          - "*.example.com"
+          - www.example.com
+        acme_dns_register_cloudflare_zone_token: "{{ vault_cloudflare_zone_token }}"
+```
+
+The role is idempotent on re-runs and supports `--check` (check mode skips
+remote account registration and only evaluates CNAMEs for accounts already
+present in the registry).
 
 ## Notes
 

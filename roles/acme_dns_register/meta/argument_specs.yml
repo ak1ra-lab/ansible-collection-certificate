@@ -1,3 +1,4 @@
+---
 argument_specs:
   main:
     short_description: Register acme-dns accounts and publish CNAME records
@@ -49,6 +50,7 @@ argument_specs:
         description: ACME identifiers for which accounts and _acme-challenge CNAME records are required. Wildcards are normalized
           to their base validation domain.
         type: list
+        elements: str
         default: []
         required: false
       acme_dns_register_credentials_dir:

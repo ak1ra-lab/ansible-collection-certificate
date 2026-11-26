@@ -1,28 +1,13 @@
 ---
 # Ensure one _acme-challenge CNAME per validation domain, pointing at that
 # domain's own acme-dns fulldomain.
-# All tasks run on the Ansible controller.
-
-- name: derive the Cloudflare API token
-  become: false
-  delegate_to: localhost
-  no_log: true
-  ansible.builtin.set_fact:
-    # Prefer the zone-scoped token (least-privilege); fall back to the account token.
-    _acme_dns_register_cf_api_token: >-
-      {{ acme_dns_register_cloudflare_zone_token
-         if acme_dns_register_cloudflare_zone_token | length > 0
-         else acme_dns_register_cloudflare_api_token }}
+# Cloudflare API calls run on the Ansible controller.
 
 - name: initialize the Cloudflare CNAME list
-  become: false
-  delegate_to: localhost
   ansible.builtin.set_fact:
     _acme_dns_register_cloudflare_records: []
 
 - name: derive the Cloudflare zones and record names
-  become: false
-  delegate_to: localhost
   ansible.builtin.set_fact:
     _acme_dns_register_cloudflare_records: >-
       {% set zone = acme_dns_register_cloudflare_zones[item.domain]
@@ -40,8 +25,6 @@
     label: "{{ item.domain }}"
 
 - name: validate the Cloudflare zones
-  become: false
-  delegate_to: localhost
   ansible.builtin.assert:
     that:
       - item.zone.split('.') | length >= 2
@@ -70,13 +53,18 @@
   loop: "{{ _acme_dns_register_cloudflare_records }}"
   loop_control:
     label: "{{ item.record }} -> {{ item.target }}"
+  vars:
+    # Prefer the zone-scoped token (least-privilege); fall back to the account token.
+    _acme_dns_register_cf_api_token: >-
+      {{ acme_dns_register_cloudflare_zone_token
+         if acme_dns_register_cloudflare_zone_token | length > 0
+         else acme_dns_register_cloudflare_api_token }}
 
 - name: display the CNAME summary
-  become: false
-  delegate_to: localhost
   ansible.builtin.debug:
     msg: |-
       Cloudflare CNAME records ensured for {{ inventory_hostname }}:
       {% for item in _acme_dns_register_cnames %}
         {{ item.name }}.  CNAME  {{ item.target }}.
       {% endfor %}
+    verbosity: 1

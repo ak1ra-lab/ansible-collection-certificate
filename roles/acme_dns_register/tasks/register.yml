@@ -3,6 +3,7 @@
   ansible.builtin.set_fact:
     _acme_dns_register_domains: >-
       {{ acme_dns_register_acme_domains
+         | map('trim')
          | map('ansible.builtin.regex_replace', '^\*\.', '')
          | map('lower') | ansible.builtin.unique | list }}
 
@@ -30,7 +31,9 @@
     label: "{{ item }}"
 
 - name: add the registered accounts to the registry
-  when: _acme_dns_register_missing_domains | length > 0
+  when:
+    - _acme_dns_register_missing_domains | length > 0
+    - not ansible_check_mode
   no_log: true
   ansible.builtin.set_fact:
     _acme_dns_register_accounts: >-
@@ -47,7 +50,9 @@
     label: "{{ item.item }}"
 
 - name: validate the registered accounts
-  when: _acme_dns_register_missing_domains | length > 0
+  when:
+    - _acme_dns_register_missing_domains | length > 0
+    - not ansible_check_mode
   ansible.builtin.assert:
     that:
       - acme_dns_register_new_domains | length == _acme_dns_register_missing_domains | length
@@ -64,9 +69,9 @@
   ansible.builtin.set_fact:
     acme_dns_register_effective_server_url: "{{ _acme_dns_register_server_url }}"
     acme_dns_register_effective_accounts: "{{ _acme_dns_register_accounts }}"
-    # Keep the input-named facts for callers that pass values as play vars.
-    # Role parameters shadow these facts, so include_role callers should use
-    # the effective_* facts above.
+    # Deprecated compatibility shim for callers that pass values as play vars.
+    # Role parameters shadow these facts, so callers should use the effective_*
+    # facts above.
     acme_dns_register_server_url: "{{ _acme_dns_register_server_url }}"
     acme_dns_register_accounts: "{{ _acme_dns_register_accounts }}"
     acme_dns_register_newly_registered: "{{ acme_dns_register_new_domains | length > 0 }}"
@@ -84,7 +89,8 @@
   delegate_to: localhost
   no_log: true
   ansible.builtin.copy:
-    content: >-
+    content: |-
+      ---
       {{
         {
           'acme_dns_register_server_url': _acme_dns_register_server_url,
@@ -99,11 +105,12 @@
     _acme_dns_register_cnames: []
 
 - name: build the CNAME records
+  when: item in _acme_dns_register_accounts
   ansible.builtin.set_fact:
     _acme_dns_register_cnames: >-
       {{ _acme_dns_register_cnames
          + [{'domain': item,
-             'name': '_acme-challenge.' ~ item,
+             'name': '_acme-challenge.%s' | format(item),
              'target': _acme_dns_register_accounts[item].fulldomain}] }}
   loop: "{{ _acme_dns_register_domains }}"
   loop_control:
