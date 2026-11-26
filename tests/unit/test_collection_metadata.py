@@ -54,3 +54,33 @@ def test_every_role_requires_supported_ansible_core() -> None:
         meta = load_yaml(f"roles/{role}/meta/main.yml")
         assert meta["galaxy_info"]["min_ansible_version"] == "2.19"
         assert meta["galaxy_info"]["license"] == "GPL-3.0-or-later"
+        assert meta["galaxy_info"]["platforms"] == [
+            {"name": "Debian", "versions": ["trixie", "bookworm"]},
+        ]
+
+
+def test_role_argument_specs_match_defaults() -> None:
+    roles = sorted(path.parent.parent.name for path in (REPO_ROOT / "roles").glob("*/meta/argument_specs.yml"))
+
+    assert roles == ["acme_dns", "acme_dns_register", "cert_manager", "certbot"]
+    for role in roles:
+        spec_path = REPO_ROOT / f"roles/{role}/meta/argument_specs.yml"
+        spec_text = spec_path.read_text(encoding="utf-8")
+        assert spec_text.startswith("---\n"), f"{spec_path} must start with '---'"
+
+        spec = yaml.safe_load(spec_text)
+        options = spec["argument_specs"]["main"]["options"]
+        defaults = load_yaml(f"roles/{role}/defaults/main.yml") or {}
+
+        for name in defaults:
+            assert name in options, f"{role}: default {name} missing from argument_specs.yml"
+            if "default" in options[name]:
+                assert options[name]["default"] == defaults[name], f"{role}: default mismatch for {name}"
+
+        for name, option in options.items():
+            if option.get("required"):
+                assert name not in defaults, (
+                    f"{role}: required option {name} must not have a default in defaults/main.yml"
+                )
+            else:
+                assert name in defaults, f"{role}: optional spec {name} missing from defaults/main.yml"
