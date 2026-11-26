@@ -108,6 +108,28 @@ credentials are supplied; otherwise the role prompts for the records.
 - The parent-zone delegation must exist before clients (and, with
   `letsencrypt`, before acme-dns itself) can use the service.
 
+## Example Playbook
+
+```yaml
+---
+- name: Deploy acme-dns server
+  hosts: dns
+  gather_facts: true
+  become: true
+  roles:
+    - role: ak1ra_lab.certificate.acme_dns
+      vars:
+        acme_dns_server_ip: 198.51.100.1
+        acme_dns_zone: auth.acme-dns.example.com
+        acme_dns_nsname: ns1.acme-dns.example.com
+        acme_dns_nsadmin: admin.example.com
+        acme_dns_api_tls: letsencrypt
+```
+
+The role is idempotent on re-runs and supports `--check` (check mode skips
+service start and skips copying the binary when it has not yet been built on
+the controller).
+
 ## Migration Notes
 
 - `acme_dns_domain` was renamed to `acme_dns_zone`. The old name is no longer

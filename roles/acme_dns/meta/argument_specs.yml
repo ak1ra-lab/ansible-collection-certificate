@@ -1,3 +1,4 @@
+---
 argument_specs:
   main:
     short_description: Deploy an acme-dns server
@@ -81,8 +82,9 @@ argument_specs:
         default: false
         required: false
       acme_dns_api_corsorigins:
-        description: CORS AllowOrigins; set to e.g. [" to restrict.
+        description: 'CORS AllowOrigins; set to e.g. ["https://example.com"] to restrict.'
         type: list
+        elements: str
         default: []
         required: false
       acme_dns_api_use_header:
@@ -178,5 +180,5 @@ argument_specs:
       acme_dns_go_build_base_dir:
         description: Controller-local build directory used by go_build.
         type: str
-        default: /tmp/acme-dns
+        default: '{{ lookup(''ansible.builtin.env'', ''HOME'') }}/.cache/acme-dns'
         required: false

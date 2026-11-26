@@ -5,6 +5,6 @@
 
 - name: acme_dns restart acme-dns.service
   ansible.builtin.systemd_service:
-    name: "{{ acme_dns_service_name }}"
+    name: "{{ __acme_dns_service_name }}"
     state: restarted
     enabled: true

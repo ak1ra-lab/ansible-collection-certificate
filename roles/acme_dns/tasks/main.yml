@@ -2,14 +2,14 @@
 - name: assert required acme_dns variables are set
   ansible.builtin.assert:
     that:
-      - acme_dns_zone_fqdn | length > 0
-      - acme_dns_nsname_fqdn | length > 0
-      - acme_dns_server_ip | length > 0
-      - acme_dns_nsadmin | length > 0
-      - "'..' not in acme_dns_zone_fqdn"
-      - "'..' not in acme_dns_nsname_fqdn"
-      - not acme_dns_zone_fqdn.startswith('.')
-      - not acme_dns_nsname_fqdn.startswith('.')
+      - __acme_dns_zone_fqdn | length > 0
+      - __acme_dns_nsname_fqdn | length > 0
+      - acme_dns_server_ip | default('') | trim | length > 0
+      - acme_dns_nsadmin | default('') | trim | length > 0
+      - "'..' not in __acme_dns_zone_fqdn"
+      - "'..' not in __acme_dns_nsname_fqdn"
+      - not __acme_dns_zone_fqdn.startswith('.')
+      - not __acme_dns_nsname_fqdn.startswith('.')
       - acme_dns_api_tls in ['none', 'letsencrypt', 'letsencryptstaging']
     fail_msg: >-
       acme_dns_zone, acme_dns_nsname, acme_dns_server_ip, and
@@ -17,16 +17,17 @@
       acme_dns_api_tls must be one of: none, letsencrypt, letsencryptstaging
 
 - name: build acme-dns binary on localhost
+  when: not ansible_check_mode
   become: false
   ansible.builtin.import_role:
     name: ak1ra_lab.general.go_build
   vars:
-    go_build_repo_url: "{{ acme_dns_go_build_repo_url }}"
+    go_build_repo_url: "{{ __acme_dns_go_build_repo_url }}"
     go_build_repo_version: "{{ acme_dns_go_build_repo_version }}"
-    go_build_package: "{{ acme_dns_go_build_package }}"
+    go_build_package: "{{ __acme_dns_go_build_package }}"
     go_build_output_name: acme-dns
-    go_build_static: "{{ acme_dns_go_build_static }}"
-    go_build_goos: "{{ acme_dns_go_build_goos }}"
+    go_build_static: "{{ __acme_dns_go_build_static }}"
+    go_build_goos: "{{ __acme_dns_go_build_goos }}"
     go_build_goarch: "{{ acme_dns_go_build_goarch }}"
     go_build_base_dir: "{{ acme_dns_go_build_base_dir }}"
 
@@ -48,7 +49,7 @@
 
 - name: ensure acme-dns directories exist
   ansible.builtin.file:
-    path: "{{ item }}"
+    path: "{{ __acme_dns_dir }}"
     state: directory
     owner: "{{ acme_dns_user }}"
     group: "{{ acme_dns_group }}"
@@ -56,8 +57,21 @@
   loop:
     - "{{ acme_dns_config_dir }}"
     - "{{ acme_dns_home_dir }}"
+  loop_control:
+    loop_var: __acme_dns_dir
+    label: "{{ __acme_dns_dir }}"
+
+- name: check whether the built acme-dns binary exists on localhost
+  when: go_build_binary_path is defined
+  become: false
+  delegate_to: localhost
+  check_mode: false
+  ansible.builtin.stat:
+    path: "{{ go_build_binary_path }}"
+  register: __acme_dns_binary_stat
 
 - name: copy acme-dns binary
+  when: not ansible_check_mode or ((__acme_dns_binary_stat.stat.exists | default(false)) | ansible.builtin.bool)
   ansible.builtin.copy:
     src: "{{ go_build_binary_path }}"
     dest: "{{ acme_dns_install_dir }}/acme-dns"
@@ -80,17 +94,19 @@
 - name: template acme-dns.service
   ansible.builtin.template:
     src: acme-dns.service.j2
-    dest: "{{ acme_dns_systemd_unit_path }}"
+    dest: "{{ __acme_dns_systemd_unit_path }}"
     owner: root
     group: root
     mode: "0644"
+  register: __acme_dns_unit_template
   notify:
     - acme_dns daemon-reload
     - acme_dns restart acme-dns.service
 
 - name: ensure acme-dns.service is enabled and started
+  when: not ansible_check_mode
   ansible.builtin.systemd_service:
-    name: "{{ acme_dns_service_name }}"
-    daemon_reload: true
+    name: "{{ __acme_dns_service_name }}"
+    daemon_reload: "{{ __acme_dns_unit_template is ansible.builtin.changed }}"
     state: started
     enabled: true

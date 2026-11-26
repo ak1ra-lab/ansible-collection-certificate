@@ -1,7 +1,8 @@
 #jinja2: lstrip_blocks: True, trim_blocks: True
-{% set zone = acme_dns_zone_fqdn %}
-{% set nsname = acme_dns_nsname_fqdn %}
-{% set nsname_in_zone = nsname == zone or nsname.endswith('.' ~ zone) %}
+# {{ ansible_managed }}
+{% set zone = __acme_dns_zone_fqdn %}
+{% set nsname = __acme_dns_nsname_fqdn %}
+{% set nsname_in_zone = nsname == zone or nsname.endswith('.%s' | format(zone)) %}
 [general]
 # DNS interface. Note that systemd-resolved may reserve port 53 on 127.0.0.53
 # In this case acme-dns will error out and you will need to define the listening interface
@@ -28,7 +29,7 @@ records = [
 {% endif %}
 ]
 # debug messages from CORS etc
-debug = {{ acme_dns_debug | lower }}
+debug = {{ acme_dns_debug | ansible.builtin.bool | lower }}
 
 [database]
 # Database engine to use, sqlite or postgres
@@ -40,7 +41,7 @@ connection = "{{ acme_dns_db_connection }}"
 # listen ip eg. 127.0.0.1
 ip = "{{ acme_dns_api_ip }}"
 # disable registration endpoint
-disable_registration = {{ acme_dns_api_disable_registration | lower }}
+disable_registration = {{ acme_dns_api_disable_registration | ansible.builtin.bool | lower }}
 # listen port, eg. 443 for default HTTPS
 port = "{{ acme_dns_api_port }}"
 # possible values: "letsencrypt", "letsencryptstaging", "none"
@@ -56,7 +57,7 @@ corsorigins = [
 {% endfor %}
 ]
 # use HTTP header to get the client ip
-use_header = {{ acme_dns_api_use_header | lower }}
+use_header = {{ acme_dns_api_use_header | ansible.builtin.bool | lower }}
 # header name to pull the ip address / list of ip addresses from
 header_name = "{{ acme_dns_api_header_name }}"
 
