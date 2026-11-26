@@ -121,8 +121,10 @@ jobs:
           tmp=$(mktemp -d)
           uv run --no-sync ansible-galaxy collection install --force --no-deps \
             "$TARBALL" -p "$tmp/collections"
-          ANSIBLE_COLLECTIONS_PATH="$tmp/collections" \
-            uv run --no-sync ansible-doc -t role ak1ra_lab.certificate.certbot >/dev/null
+          for role in acme_dns acme_dns_register cert_manager certbot; do
+            ANSIBLE_COLLECTIONS_PATH="$tmp/collections" \
+              uv run --no-sync ansible-doc -t role "ak1ra_lab.certificate.${role}" >/dev/null
+          done
 
   sanity:
     name: Sanity py${{ matrix.python }}-${{ matrix.ansible }}

@@ -12,10 +12,15 @@ lint_paths := "tests/"
 sync *ARGS:
     uv sync {{ARGS}} --group dev
 
-# Lint and format collection Python code and tests
-lint:
+# Format and auto-fix collection Python code and tests
+fmt:
     uv run ruff check --fix {{lint_paths}}
     uv run ruff format {{lint_paths}}
+
+# Lint and check formatting of collection Python code and tests (read-only)
+lint:
+    uv run ruff check {{lint_paths}}
+    uv run ruff format --check {{lint_paths}}
 
 # Run static type checks with mypy (the collection must be installed first)
 typecheck: ansible-collection-install
