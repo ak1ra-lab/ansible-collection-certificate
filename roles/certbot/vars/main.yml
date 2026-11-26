@@ -3,13 +3,13 @@
 
 _certbot_bin: >-
   {{- certbot_bin if certbot_bin | length > 0
-      else (certbot_venv_dir ~ '/bin/certbot' if certbot_install_source == 'pypi'
+      else ('%s/bin/certbot' | format(certbot_venv_dir) if certbot_install_source == 'pypi'
             else ('/usr/bin/certbot' if certbot_install_source == 'apt' else '')) -}}
 
 # certbot-dns-<provider> PyPI package; empty for acme-dns (manual hooks) and
 # for HTTP-01.
 _certbot_dns_package: >-
-  {{- ('certbot-dns-' ~ certbot_dns_provider)
+  {{- ('certbot-dns-%s' | format(certbot_dns_provider))
       if (certbot_challenge == 'dns-01'
           and certbot_dns_provider | length > 0
           and certbot_dns_provider != 'acmedns')
@@ -22,7 +22,7 @@ _certbot_pypi_packages: >-
 
 _certbot_apt_packages: >-
   {{- ['certbot']
-      + ([('python3-' ~ _certbot_dns_package)] if _certbot_dns_package | length > 0 else []) -}}
+      + (['python3-%s' | format(_certbot_dns_package)] if _certbot_dns_package | length > 0 else []) -}}
 
 # Paths understood by certbot; passed explicitly so certbot_config_dir,
 # certbot_work_dir and certbot_log_dir can be relocated.
@@ -67,7 +67,7 @@ _certbot_acmedns_auth_hook: "{{ _certbot_config_dir }}/acmedns/acmedns-auth.py"
 _certbot_deploy_hooks_used: >-
   {{- certbot_deploy_hooks | length > 0
       or (certbot_certificates | selectattr('deploy_hooks', 'defined')
-          | selectattr('deploy_hooks', 'truthy') | list | length > 0) -}}
+          | selectattr('deploy_hooks', 'ansible.builtin.truthy') | list | length > 0) -}}
 
 _certbot_cli_ini_effective: >-
   {{- certbot_cli_ini_extra

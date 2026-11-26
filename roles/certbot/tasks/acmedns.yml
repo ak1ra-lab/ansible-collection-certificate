@@ -3,6 +3,7 @@
   ansible.builtin.set_fact:
     _certbot_acmedns_domains: >-
       {{ certbot_certificates | map(attribute='domains') | ansible.builtin.flatten
+         | map('trim')
          | map('ansible.builtin.regex_replace', '^\*\.', '')
          | map('lower') | ansible.builtin.unique | list }}
 
@@ -10,7 +11,7 @@
   ansible.builtin.set_fact:
     _certbot_acmedns_credentials_dir: >-
       {{ (certbot_acmedns_credentials_dir | default('', true)
-         or (playbook_dir ~ '/host_vars/' ~ inventory_hostname))
+          or ('%s/host_vars/%s' | format(playbook_dir, inventory_hostname)))
          | ansible.builtin.regex_replace('/+$', '') }}
 
 # Load explicitly even for the default host_vars directory: the caller may pass
@@ -33,6 +34,7 @@
 
 - name: load the persisted acme-dns accounts
   when: _certbot_acmedns_registry_file | length > 0
+  no_log: true
   ansible.builtin.include_vars:
     file: "{{ _certbot_acmedns_registry_file }}"
     name: _certbot_acmedns_file
@@ -58,6 +60,7 @@
 
 - name: register or reuse the acme-dns accounts
   when: certbot_acmedns_register | ansible.builtin.bool
+  no_log: true
   ansible.builtin.include_role:
     name: ak1ra_lab.certificate.acme_dns_register
   vars:
@@ -88,8 +91,9 @@
       - _certbot_acmedns_server_url is ansible.builtin.match('^https?://')
       - _certbot_acmedns_accounts is mapping
       - >-
-        _certbot_acmedns_domains
-        | ansible.builtin.difference(_certbot_acmedns_accounts.keys() | list) | length == 0
+        (ansible_check_mode and (certbot_acmedns_register | ansible.builtin.bool))
+        or (_certbot_acmedns_domains
+            | ansible.builtin.difference(_certbot_acmedns_accounts.keys() | list) | length == 0)
     fail_msg: >-
       acme-dns needs certbot_acmedns_server_url and one account per validation
       domain. Run with certbot_acmedns_register=true or provide
@@ -175,3 +179,10 @@
     owner: root
     group: root
     mode: "0755"
+
+- name: clear sensitive internal acme-dns facts
+  no_log: true
+  ansible.builtin.set_fact:
+    _certbot_acmedns_file: {}
+    _certbot_acmedns_saved_accounts: {}
+    _certbot_acmedns_accounts: {}

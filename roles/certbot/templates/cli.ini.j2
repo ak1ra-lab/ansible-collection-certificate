@@ -1,9 +1,10 @@
+#jinja2: lstrip_blocks: True, trim_blocks: True
 # Managed by ak1ra_lab.certificate.certbot - do not edit.
 #
 # logrotate owns rotation; disable certbot's internal log rotation.
 max-log-backups = 0
 # Match the distribution cli.ini: renewal is preconfigured by the timer.
 preconfigured-renewal = True
-{% for key, value in _certbot_cli_ini_effective.items() %}
+{% for key, value in _certbot_cli_ini_effective | dictsort %}
 {{ key }} = {{ value }}
 {% endfor %}

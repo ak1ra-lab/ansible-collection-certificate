@@ -257,6 +257,36 @@ explicitly. Point nginx at `/etc/letsencrypt/live/<name>/fullchain.pem` and
 directory. The role-managed units, `cli.ini` and logrotate snippets are
 independently written equivalents of the Debian 13 package files.
 
+## Example Playbook
+
+```yaml
+---
+- name: Obtain and renew TLS certificates
+  hosts: web
+  gather_facts: true
+  become: true
+  roles:
+    - role: ak1ra_lab.certificate.certbot
+      vars:
+        certbot_email: admin@example.com
+        certbot_dns_provider: cloudflare
+        certbot_dns_credentials:
+          dns_cloudflare_api_token: "{{ vault_cloudflare_api_token }}"
+        certbot_certificates:
+          - name: example.com
+            domains:
+              - example.com
+              - "*.example.com"
+        certbot_deploy_hooks:
+          - nginx -t && systemctl reload nginx
+```
+
+The role is idempotent on re-runs and supports `--check` (check mode runs
+read-only certificate SAN inspection and skips issuance/service mutations).
+Note that certbot receives `--eab-hmac-key` via CLI arguments during initial
+`certonly` execution, which is briefly visible in process listings on the
+target host.
+
 ## Testing
 
 Molecule scenarios cover apt/PyPI installation, Pebble HTTP-01 issuance with

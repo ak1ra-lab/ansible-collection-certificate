@@ -5,14 +5,14 @@
     - name: collect the previously rendered systemd units
       ansible.builtin.slurp:
         src: "/etc/systemd/system/{{ _certbot_existing_unit }}"
-      register: _certbot_existing_units
-      failed_when: false
       loop:
         - certbot.service
         - certbot.timer
       loop_control:
         loop_var: _certbot_existing_unit
         label: "{{ _certbot_existing_unit }}"
+      register: _certbot_existing_units
+      failed_when: false
 
     - name: select the role-managed systemd units
       ansible.builtin.set_fact:
@@ -64,23 +64,28 @@
   loop_control:
     loop_var: _certbot_unit
     label: "{{ _certbot_unit }}"
+  register: _certbot_units_rendered
+  notify:
+    - certbot daemon-reload
 
 - name: ensure the certbot timer is enabled and started
   when:
     - certbot_manage_timer | ansible.builtin.bool
     - certbot_timer_enabled | ansible.builtin.bool
+    - not ansible_check_mode
   ansible.builtin.systemd_service:
     name: certbot.timer
     enabled: true
     state: started
-    daemon_reload: "{{ _certbot_manage_units | ansible.builtin.bool }}"
+    daemon_reload: "{{ _certbot_units_rendered is ansible.builtin.changed }}"
 
 - name: ensure the certbot timer is disabled and stopped
   when:
     - certbot_manage_timer | ansible.builtin.bool
     - not certbot_timer_enabled | ansible.builtin.bool
+    - not ansible_check_mode
   ansible.builtin.systemd_service:
     name: certbot.timer
     enabled: false
     state: stopped
-    daemon_reload: "{{ _certbot_manage_units | ansible.builtin.bool }}"
+    daemon_reload: "{{ _certbot_units_rendered is ansible.builtin.changed }}"

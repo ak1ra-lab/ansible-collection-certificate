@@ -11,6 +11,16 @@
       executable must be resolvable (set certbot_bin when using none).
     quiet: true
 
+- name: gather OS family facts when missing
+  when:
+    - certbot_install_source == 'apt'
+    - ansible_facts['os_family'] is not defined
+  ansible.builtin.setup:
+    gather_subset:
+      - "!all"
+      - "!min"
+      - distribution
+
 - name: validate the apt install source runs on Debian
   when: certbot_install_source == 'apt'
   ansible.builtin.assert:
@@ -186,7 +196,7 @@
   when: certbot_certificates | length > 0
   ansible.builtin.assert:
     that:
-      - certbot_email | length > 0
+      - certbot_email | trim | length > 0
       - cert.domains is defined
       - cert.domains is sequence
       - cert.domains is not string
@@ -244,10 +254,10 @@
     loop_var: cert
     label: "{{ cert.name | default(cert.domains | default([]) | first | default(''), true) }}"
 
-- name: collect the effective certificate names
+- name: initialize the effective certificate names
+  when: certbot_certificates | length > 0
   ansible.builtin.set_fact:
     _certbot_cert_names: []
-  when: certbot_certificates | length > 0
 
 - name: collect the effective certificate names
   ansible.builtin.set_fact:

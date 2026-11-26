@@ -15,6 +15,7 @@
 
 - name: inspect the existing certificate domains
   when: _certbot_cert_stat.stat.exists
+  check_mode: false
   ansible.builtin.command:
     argv:
       - openssl
@@ -24,9 +25,9 @@
       - -noout
       - -ext
       - subjectAltName
+  register: _certbot_cert_sans
   changed_when: false
   failed_when: false
-  register: _certbot_cert_sans
 
 - name: validate the existing certificate domains are readable
   when: _certbot_cert_stat.stat.exists
@@ -46,8 +47,8 @@
     _certbot_cert_domains_changed: >-
       {{ (_certbot_cert_sans.stdout
           | ansible.builtin.regex_findall('DNS:([^,\s]+)')
-          | map('lower') | sort)
-         != (cert.domains | map('lower') | sort) }}
+          | map('trim') | map('lower') | ansible.builtin.unique | sort)
+         != (cert.domains | map('trim') | map('lower') | ansible.builtin.unique | sort) }}
 
 - name: determine whether the certificate must be issued
   ansible.builtin.set_fact:
@@ -59,16 +60,22 @@
          or (cert.force | default(false) | ansible.builtin.bool)
          or (_certbot_cert_domains_changed | ansible.builtin.bool) }}
 
-- name: build the certbot arguments
+- name: obtain the certificate
+  when: _certbot_cert_needs_issue | ansible.builtin.bool
   no_log: "{{ certbot_eab | length > 0 }}"
-  ansible.builtin.set_fact:
+  ansible.builtin.command:
+    argv: "{{ _certbot_cert_args }}"
+  register: _certbot_cert_result
+  changed_when: true
+  failed_when: false
+  vars:
     # --cert-name with the complete domain list updates an existing lineage,
     # including adding or removing SANs.  This is certbot's recommended
     # replacement for --expand, which cannot remove names.
     _certbot_cert_args: >-
       {{ [_certbot_bin, 'certonly', '--non-interactive', '--agree-tos',
-          '--email', certbot_email, '--cert-name', _certbot_cert_name,
-          '--domains', cert.domains | join(',')]
+          '--email', certbot_email | trim, '--cert-name', _certbot_cert_name,
+          '--domains', cert.domains | map('trim') | ansible.builtin.unique | join(',')]
          + _certbot_base_args
          + _certbot_key_args
          + (['--test-cert'] if certbot_staging | ansible.builtin.bool else [])
@@ -82,17 +89,10 @@
          + (['--force-renewal'] if _certbot_cert_force | ansible.builtin.bool else [])
          + (cert.extra_args | default([]) | list) }}
 
-- name: obtain the certificate
-  when: _certbot_cert_needs_issue | ansible.builtin.bool
-  no_log: "{{ certbot_eab | length > 0 }}"
-  ansible.builtin.command:
-    argv: "{{ _certbot_cert_args }}"
-  changed_when: true
-  failed_when: false
-  register: _certbot_cert_result
-
 - name: validate the certbot issuance result
-  when: _certbot_cert_needs_issue | ansible.builtin.bool
+  when:
+    - _certbot_cert_needs_issue | ansible.builtin.bool
+    - not ansible_check_mode
   ansible.builtin.assert:
     that:
       - _certbot_cert_result.rc == 0
@@ -103,22 +103,29 @@
     quiet: true
 
 - name: report the issued certificate
-  when: _certbot_cert_needs_issue | ansible.builtin.bool
+  when:
+    - _certbot_cert_needs_issue | ansible.builtin.bool
+    - not ansible_check_mode
   ansible.builtin.debug:
     msg: >-
       certificate {{ _certbot_cert_name }} obtained at
       {{ certbot_config_dir }}/live/{{ _certbot_cert_name }}/fullchain.pem
+    verbosity: 1
 
 # ansible.builtin.command is synchronous: certbot has exited and written the
 # lineage before this task runs, so no retry loop is needed here.
 - name: verify the certificate exists
-  when: _certbot_cert_needs_issue | ansible.builtin.bool
+  when:
+    - _certbot_cert_needs_issue | ansible.builtin.bool
+    - not ansible_check_mode
   ansible.builtin.stat:
     path: "{{ certbot_config_dir }}/live/{{ _certbot_cert_name }}/cert.pem"
   register: _certbot_cert_after
 
 - name: validate the issued certificate
-  when: _certbot_cert_needs_issue | ansible.builtin.bool
+  when:
+    - _certbot_cert_needs_issue | ansible.builtin.bool
+    - not ansible_check_mode
   ansible.builtin.assert:
     that:
       - _certbot_cert_after.stat.exists

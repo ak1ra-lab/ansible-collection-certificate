@@ -17,9 +17,9 @@
           {{ (['--manual', '--preferred-challenges', 'dns',
                '--manual-auth-hook', _certbot_acmedns_auth_hook]
               if certbot_dns_provider == 'acmedns'
-              else (['--dns-' ~ certbot_dns_provider,
-                     '--dns-' ~ certbot_dns_provider ~ '-propagation-seconds=' ~ (certbot_dns_propagation_seconds | string)]
-                    + (['--dns-' ~ certbot_dns_provider ~ '-credentials=' ~ certbot_dns_credentials_file]
+              else (['--dns-%s' | format(certbot_dns_provider),
+                     '--dns-%s-propagation-seconds=%s' | format(certbot_dns_provider, certbot_dns_propagation_seconds)]
+                    + (['--dns-%s-credentials=%s' | format(certbot_dns_provider, certbot_dns_credentials_file)]
                        if certbot_dns_credentials | length > 0 else []))) }}
 
     - name: build the standalone HTTP-01 arguments

@@ -1,3 +1,4 @@
+---
 argument_specs:
   main:
     short_description: Obtain and renew certificates with certbot
@@ -36,6 +37,7 @@ argument_specs:
       certbot_pypi_packages:
         description: Explicit packages installed by pyproject_install. Empty derives certbot and the selected DNS plugin.
         type: list
+        elements: str
         default: []
         required: false
       certbot_bin:
@@ -83,6 +85,7 @@ argument_specs:
       certbot_certificates:
         description: Certificates to obtain. Each entry supports name, domains, force, deploy_hooks, and extra_args.
         type: list
+        elements: dict
         default: []
         required: false
       certbot_challenge:
@@ -214,12 +217,12 @@ argument_specs:
         description: Shell commands run after every successful renewal. Use certbot_certificates[].deploy_hooks for lineage-specific
           hooks.
         type: list
+        elements: str
         default: []
         required: false
       certbot_manage_timer:
-        description: Render and manage the role-owned renewal timer.
-        type: str
-        default: '{{ certbot_install_source in [''apt'', ''pypi''] }}'
+        description: Render and manage the role-owned renewal timer. Defaults to true when certbot_install_source is apt or pypi, and false for none.
+        type: bool
         required: false
       certbot_timer_enabled:
         description: Enable and start the managed renewal timer.
@@ -258,14 +261,12 @@ argument_specs:
         default: /var/log/letsencrypt
         required: false
       certbot_manage_cli_ini:
-        description: Write and manage the role-owned cli.ini.
-        type: str
-        default: '{{ certbot_install_source == ''pypi'' }}'
+        description: Write and manage the role-owned cli.ini. Defaults to true when certbot_install_source is pypi.
+        type: bool
         required: false
       certbot_manage_logrotate:
-        description: Write and manage the role-owned logrotate snippet.
-        type: str
-        default: '{{ certbot_install_source == ''pypi'' }}'
+        description: Write and manage the role-owned logrotate snippet. Defaults to true when certbot_install_source is pypi.
+        type: bool
         required: false
       certbot_cli_ini_extra:
         description: 'Extra cli.ini options, for example {no-verify-ssl: true} for a private ACME CA.'

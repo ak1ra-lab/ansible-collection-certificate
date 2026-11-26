@@ -30,7 +30,8 @@
   vars:
     pyproject_install_source: pypi
     pyproject_install_package_name: >-
-      {{ _certbot_package }}{{ ('==' ~ certbot_pypi_version) if certbot_pypi_version | length > 0 else '' }}
+      {{ ('%s==%s' | format(_certbot_package, certbot_pypi_version))
+         if certbot_pypi_version | length > 0 else _certbot_package }}
     pyproject_install_venv_dir: "{{ certbot_venv_dir }}"
   loop: "{{ _certbot_pypi_packages }}"
   loop_control:
@@ -38,11 +39,13 @@
     label: "{{ _certbot_package }}"
 
 - name: check the certbot executable
+  check_mode: false
   ansible.builtin.stat:
     path: "{{ _certbot_bin }}"
   register: _certbot_bin_stat
 
 - name: validate the certbot executable
+  when: not ansible_check_mode or certbot_install_source == 'none'
   ansible.builtin.assert:
     that:
       - _certbot_bin_stat.stat.exists
