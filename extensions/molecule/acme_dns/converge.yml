@@ -1,0 +1,26 @@
+---
+# acme_dns scenario - deploy acme-dns with a custom config directory and plain
+# HTTP API on localhost so the service can start inside a container without
+# public DNS delegation.
+
+- name: deploy the acme-dns server
+  hosts: all
+  gather_facts: true
+  become: true
+  vars:
+    _molecule_checkout_id: "{{ (lookup('ansible.builtin.env', 'MOLECULE_PROJECT_DIRECTORY') | ansible.builtin.to_uuid)[:8] }}"
+    acme_dns_server_ip: 198.51.100.1
+    acme_dns_zone: auth.acme-dns.example.invalid.
+    acme_dns_nsname: ns1.auth.acme-dns.example.invalid.
+    acme_dns_nsadmin: admin.example.invalid
+    acme_dns_listen: 127.0.0.1:5353
+    acme_dns_api_ip: 127.0.0.1
+    acme_dns_api_port: "6443"
+    acme_dns_api_tls: none
+    acme_dns_config_dir: /etc/acme-dns-molecule
+    acme_dns_go_build_goarch: "{{ 'arm64' if ansible_facts['architecture'] == 'aarch64' else 'amd64' }}"
+    acme_dns_go_build_base_dir: "/tmp/molecule-ak1ra-certificate-acme-dns-build-{{ _molecule_checkout_id }}"
+  tasks:
+    - name: include the acme_dns role
+      ansible.builtin.include_role:
+        name: ak1ra_lab.certificate.acme_dns

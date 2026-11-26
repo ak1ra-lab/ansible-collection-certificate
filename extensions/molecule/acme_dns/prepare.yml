@@ -1,0 +1,5 @@
+---
+# acme_dns scenario - shared container preparation only.
+
+- name: run the shared container preparation
+  ansible.builtin.import_playbook: ../shared/prepare.yml

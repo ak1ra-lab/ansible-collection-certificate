@@ -1,0 +1,7 @@
+---
+# acme_dns scenario - build acme-dns on the controller, deploy it with a custom
+# config directory and systemd unit, verify the rendered config, service state
+# and /register API, then tear it down cleanly.
+#
+# The scenario inherits the shared test sequence from
+# extensions/molecule/config.yml.

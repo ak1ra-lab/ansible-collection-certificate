@@ -1,0 +1,52 @@
+---
+# acme_dns scenario - stop acme-dns, remove deployed files and service account,
+# and remove the controller build cache.
+
+- name: tear down the acme-dns server fixtures
+  hosts: all
+  gather_facts: false
+  become: true
+  ignore_unreachable: true
+  tasks:
+    - name: stop and disable acme-dns.service
+      ansible.builtin.systemd_service:
+        name: acme-dns.service
+        enabled: false
+        state: stopped
+      failed_when: false
+
+    - name: remove the acme-dns files and directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/systemd/system/acme-dns.service
+        - /etc/acme-dns-molecule
+        - /var/lib/acme-dns
+        - /usr/local/bin/acme-dns
+
+    - name: remove the acme-dns user
+      ansible.builtin.user:
+        name: acme-dns
+        state: absent
+
+    - name: remove the acme-dns group
+      ansible.builtin.group:
+        name: acme-dns
+        state: absent
+
+    - name: reload the systemd manager configuration
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+
+- name: remove the controller acme-dns build directory
+  hosts: localhost
+  gather_facts: false
+  become: false
+  vars:
+    _molecule_checkout_id: "{{ (lookup('ansible.builtin.env', 'MOLECULE_PROJECT_DIRECTORY') | ansible.builtin.to_uuid)[:8] }}"
+  tasks:
+    - name: remove the controller build cache
+      ansible.builtin.file:
+        path: "/tmp/molecule-ak1ra-certificate-acme-dns-build-{{ _molecule_checkout_id }}"
+        state: absent

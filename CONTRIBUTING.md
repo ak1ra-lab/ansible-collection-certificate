@@ -72,6 +72,7 @@ controller and create no containers.
 
 | Scenario | Coverage |
 | --- | --- |
+| `acme_dns` | controller `go_build`, custom config directory with `-c`, config/unit rendering, systemd startup and `/register` API |
 | `acme_dns_register_basic` | per-validation-domain acme-dns registration, mapping persistence and idempotence against a fake `/register` API |
 | `certbot_apt` | apt install, Pebble ACME issuance via HTTP-01 with EAB, renewal configuration, role-managed unit, per-lineage deploy hook dispatch and timer |
 | `certbot_pypi` | PyPI install into the managed venv, Cloudflare plugin, credentials, hook, cli.ini, logrotate and systemd units |

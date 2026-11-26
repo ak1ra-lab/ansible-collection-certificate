@@ -1,0 +1,87 @@
+---
+# acme_dns scenario - verify the installed binary, rendered custom config,
+# systemd unit with explicit -c path, running service, and /register API.
+
+- name: verify the acme-dns deployment
+  hosts: all
+  gather_facts: false
+  become: true
+  vars:
+    _acme_dns_config: /etc/acme-dns-molecule/config.cfg
+    _acme_dns_unit: /etc/systemd/system/acme-dns.service
+  tasks:
+    - name: collect the acme-dns binary
+      ansible.builtin.stat:
+        path: /usr/local/bin/acme-dns
+      register: _acme_dns_bin
+
+    - name: assert the acme-dns binary is executable
+      ansible.builtin.assert:
+        that:
+          - _acme_dns_bin.stat.exists
+          - _acme_dns_bin.stat.executable
+        fail_msg: "/usr/local/bin/acme-dns must exist and be executable"
+        quiet: true
+
+    - name: collect the acme-dns config file
+      ansible.builtin.stat:
+        path: "{{ _acme_dns_config }}"
+      register: _acme_dns_config_stat
+
+    - name: read the acme-dns config file
+      ansible.builtin.slurp:
+        src: "{{ _acme_dns_config }}"
+      register: _acme_dns_config_content
+
+    - name: assert the rendered config file has normalized zone and records
+      ansible.builtin.assert:
+        that:
+          - _acme_dns_config_stat.stat.exists
+          - _acme_dns_config_stat.stat.mode == '0640'
+          - "'domain = \"auth.acme-dns.example.invalid\"' in _config_text"
+          - "'nsname = \"ns1.auth.acme-dns.example.invalid\"' in _config_text"
+          - "'\"auth.acme-dns.example.invalid. A 198.51.100.1\"' in _config_text"
+          - "'\"auth.acme-dns.example.invalid. NS ns1.auth.acme-dns.example.invalid.\"' in _config_text"
+          - "'\"ns1.auth.acme-dns.example.invalid. A 198.51.100.1\"' in _config_text"
+          - "'debug = false' in _config_text"
+          - "'tls = \"none\"' in _config_text"
+        fail_msg: "unexpected acme-dns config.cfg content"
+        quiet: true
+      vars:
+        _config_text: "{{ _acme_dns_config_content.content | ansible.builtin.b64decode }}"
+
+    - name: read the acme-dns systemd unit
+      ansible.builtin.slurp:
+        src: "{{ _acme_dns_unit }}"
+      register: _acme_dns_unit_content
+
+    - name: assert the systemd unit passes the custom config path
+      ansible.builtin.assert:
+        that:
+          - "'-c /etc/acme-dns-molecule/config.cfg' in (_acme_dns_unit_content.content | ansible.builtin.b64decode)"
+        fail_msg: "acme-dns.service must pass -c /etc/acme-dns-molecule/config.cfg"
+        quiet: true
+
+    - name: wait for the acme-dns HTTP API to listen
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 6443
+        timeout: 30
+
+    - name: register a test account against the acme-dns HTTP API
+      ansible.builtin.uri:
+        url: http://127.0.0.1:6443/register
+        method: POST
+        return_content: true
+        status_code: 201
+      register: _acme_dns_register_resp
+
+    - name: assert the acme-dns HTTP API returned credentials
+      ansible.builtin.assert:
+        that:
+          - _acme_dns_register_resp.json.username is defined
+          - _acme_dns_register_resp.json.password is defined
+          - _acme_dns_register_resp.json.subdomain is defined
+          - _acme_dns_register_resp.json.fulldomain is defined
+        fail_msg: "acme-dns /register did not return valid credentials"
+        quiet: true

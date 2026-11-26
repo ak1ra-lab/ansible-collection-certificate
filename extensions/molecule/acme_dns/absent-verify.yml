@@ -1,0 +1,44 @@
+---
+# acme_dns scenario - assert the teardown removed the server artifacts and the
+# controller build cache.
+
+- name: verify the acme-dns teardown
+  hosts: all
+  gather_facts: false
+  become: true
+  vars:
+    _molecule_checkout_id: "{{ (lookup('ansible.builtin.env', 'MOLECULE_PROJECT_DIRECTORY') | ansible.builtin.to_uuid)[:8] }}"
+  tasks:
+    - name: collect the teardown paths
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /usr/local/bin/acme-dns
+        - /etc/acme-dns-molecule
+        - /var/lib/acme-dns
+        - /etc/systemd/system/acme-dns.service
+      register: _acme_dns_absent
+
+    - name: assert the acme-dns files are gone
+      ansible.builtin.assert:
+        that:
+          - not item.stat.exists
+        fail_msg: "{{ item.item }} must be gone after cleanup"
+        quiet: true
+      loop: "{{ _acme_dns_absent.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: collect the controller build directory
+      become: false
+      delegate_to: localhost
+      ansible.builtin.stat:
+        path: "/tmp/molecule-ak1ra-certificate-acme-dns-build-{{ _molecule_checkout_id }}"
+      register: _acme_dns_build_absent
+
+    - name: assert the controller build directory is gone
+      ansible.builtin.assert:
+        that:
+          - not _acme_dns_build_absent.stat.exists
+        fail_msg: "the controller acme-dns build directory must be removed"
+        quiet: true
