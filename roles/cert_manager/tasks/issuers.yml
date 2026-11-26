@@ -1,15 +1,16 @@
 ---
 - name: ensure the manifest output directory exists
   when: cert_manager_manifest_dir | length > 0
+  become: false
+  delegate_to: "{{ cert_manager_delegate_to }}"
+  run_once: true
   ansible.builtin.file:
     path: "{{ cert_manager_manifest_dir }}"
     state: directory
     mode: "0700"
-  delegate_to: "{{ cert_manager_delegate_to }}"
-  become: false
-  run_once: true
 
 - name: render and apply the managed secrets
+  no_log: true
   ansible.builtin.include_tasks: secret.yml
   loop: "{{ (_cert_manager_secret_entries | default({})).values() | list }}"
   loop_control:
@@ -17,8 +18,15 @@
     label: "{{ secret.name }}"
 
 - name: render and apply the ClusterIssuers
+  no_log: true
   ansible.builtin.include_tasks: clusterissuer.yml
   loop: "{{ cert_manager_cluster_issuers }}"
   loop_control:
     loop_var: issuer
     label: "{{ issuer.name }}"
+
+- name: clear sensitive internal secret facts
+  no_log: true
+  ansible.builtin.set_fact:
+    _cert_manager_managed_secrets: []
+    _cert_manager_secret_entries: {}

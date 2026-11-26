@@ -170,6 +170,32 @@ With `cert_manager_apply: true` (the default) the definitions are also applied.
   the certificate expiration/ready metrics; an issuer alone does not guarantee
   renewal.
 
+## Example Playbook
+
+```yaml
+---
+- name: Configure cert-manager ClusterIssuers
+  hosts: localhost
+  gather_facts: false
+  become: false
+  roles:
+    - role: ak1ra_lab.certificate.cert_manager
+      vars:
+        cert_manager_install: true
+        cert_manager_acme_email: admin@example.com
+        cert_manager_cluster_issuers:
+          - name: letsencrypt-prod
+            server: https://acme-v02.api.letsencrypt.org/directory
+            solver:
+              cloudflare:
+                api_token: "{{ vault_cloudflare_api_token }}"
+                secret_name: cloudflare-main
+```
+
+The role is idempotent on re-runs and supports `--check` (check mode skips
+cluster readiness waits and only dry-runs `cert-manager.yaml` apply when the
+cached manifest already exists).
+
 ## Testing
 
 `cert_manager_render` verifies Secret/ClusterIssuer rendering, shared and

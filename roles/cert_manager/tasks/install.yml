@@ -4,6 +4,10 @@
   block:
     - name: query the cert-manager release
       when: cert_manager_manifest_url | length == 0
+      become: false
+      delegate_to: "{{ cert_manager_delegate_to }}"
+      run_once: true
+      check_mode: false
       ak1ra_lab.general.github_releases_info:
         repo: cert-manager/cert-manager
         release_tag: "{{ cert_manager_version }}"
@@ -11,9 +15,6 @@
         require_digest: false
         token: "{{ cert_manager_github_token }}"
       register: _cert_manager_release
-      delegate_to: "{{ cert_manager_delegate_to }}"
-      become: false
-      run_once: true
 
     - name: resolve the effective version and manifest source
       ansible.builtin.set_fact:
@@ -46,26 +47,39 @@
         quiet: true
 
 - name: ensure the manifest cache directory exists
+  become: false
+  delegate_to: "{{ cert_manager_delegate_to }}"
+  run_once: true
   ansible.builtin.file:
     path: "{{ cert_manager_manifest_cache_dir }}"
     state: directory
     mode: "0755"
-  delegate_to: "{{ cert_manager_delegate_to }}"
-  become: false
-  run_once: true
 
 - name: download the cert-manager release manifest
+  become: false
+  delegate_to: "{{ cert_manager_delegate_to }}"
+  run_once: true
   ansible.builtin.get_url:
     url: "{{ _cert_manager_manifest_url }}"
     dest: "{{ cert_manager_manifest_cache_dir }}/cert-manager-{{ _cert_manager_version }}.yaml"
     checksum: "{{ _cert_manager_manifest_checksum | default(omit, true) }}"
     mode: "0644"
     force: false
-  delegate_to: "{{ cert_manager_delegate_to }}"
+
+- name: check whether the cached cert-manager release manifest exists
   become: false
+  delegate_to: "{{ cert_manager_delegate_to }}"
   run_once: true
+  check_mode: false
+  ansible.builtin.stat:
+    path: "{{ cert_manager_manifest_cache_dir }}/cert-manager-{{ _cert_manager_version }}.yaml"
+  register: _cert_manager_cached_manifest
 
 - name: apply the cert-manager release manifest
+  when: not ansible_check_mode or _cert_manager_cached_manifest.stat.exists
+  become: false
+  delegate_to: "{{ cert_manager_delegate_to }}"
+  run_once: true
   kubernetes.core.k8s:
     state: present
     src: "{{ cert_manager_manifest_cache_dir }}/cert-manager-{{ _cert_manager_version }}.yaml"
@@ -74,12 +88,14 @@
       field_manager: ansible
     kubeconfig: "{{ cert_manager_kubeconfig | default(omit, true) }}"
     context: "{{ cert_manager_context | default(omit, true) }}"
-  delegate_to: "{{ cert_manager_delegate_to }}"
-  become: false
-  run_once: true
 
 - name: wait for the cert-manager webhook to become available
-  when: cert_manager_install_wait | ansible.builtin.bool
+  when:
+    - cert_manager_install_wait | ansible.builtin.bool
+    - not ansible_check_mode
+  become: false
+  delegate_to: "{{ cert_manager_delegate_to }}"
+  run_once: true
   kubernetes.core.k8s_info:
     api_version: apps/v1
     kind: Deployment
@@ -92,12 +108,14 @@
     wait_timeout: 300
     kubeconfig: "{{ cert_manager_kubeconfig | default(omit, true) }}"
     context: "{{ cert_manager_context | default(omit, true) }}"
-  delegate_to: "{{ cert_manager_delegate_to }}"
-  become: false
-  run_once: true
 
 - name: wait for the ClusterIssuer CRD to become established
-  when: cert_manager_install_wait | ansible.builtin.bool
+  when:
+    - cert_manager_install_wait | ansible.builtin.bool
+    - not ansible_check_mode
+  become: false
+  delegate_to: "{{ cert_manager_delegate_to }}"
+  run_once: true
   kubernetes.core.k8s_info:
     api_version: apiextensions.k8s.io/v1
     kind: CustomResourceDefinition
@@ -114,6 +132,3 @@
            | list | length > 0)
   retries: 30
   delay: 5
-  delegate_to: "{{ cert_manager_delegate_to }}"
-  become: false
-  run_once: true

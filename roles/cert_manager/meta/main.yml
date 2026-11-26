@@ -14,10 +14,6 @@ galaxy_info:
       versions:
         - trixie
         - bookworm
-    - name: Ubuntu
-      versions:
-        - noble
-        - jammy
 
   galaxy_tags:
     - acme

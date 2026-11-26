@@ -1,3 +1,4 @@
+#jinja2: lstrip_blocks: True, trim_blocks: True
 ---
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer
@@ -8,15 +9,15 @@ spec:
     server: {{ issuer.server | ansible.builtin.to_json }}
     email: {{ (issuer.email | default(cert_manager_acme_email, true)) | trim | ansible.builtin.to_json }}
     privateKeySecretRef:
-      name: {{ (issuer.private_key_secret_name | default(issuer.name ~ '-account-key', true)) | ansible.builtin.to_json }}
-{% if issuer.profile | default('') | length > 0 %}
+      name: {{ (issuer.private_key_secret_name | default('%s-account-key' | format(issuer.name), true)) | ansible.builtin.to_json }}
+{% if issuer.profile | default('', true) | trim | length > 0 %}
     profile: {{ issuer.profile | trim | ansible.builtin.to_json }}
 {% endif %}
 {% if issuer.eab is defined %}
     externalAccountBinding:
       keyID: {{ issuer.eab.key_id | trim | ansible.builtin.to_json }}
       keySecretRef:
-        name: {{ (issuer.eab.secret_name | default(issuer.name ~ '-eab', true)) | ansible.builtin.to_json }}
+        name: {{ (issuer.eab.secret_name | default('%s-eab' | format(issuer.name), true)) | ansible.builtin.to_json }}
         key: secret
 {% endif %}
     solvers:
@@ -24,7 +25,7 @@ spec:
       - dns01:
           cloudflare:
             apiTokenSecretRef:
-              name: {{ (issuer.solver.cloudflare.secret_name | default(issuer.name ~ '-cloudflare', true)) | ansible.builtin.to_json }}
+              name: {{ (issuer.solver.cloudflare.secret_name | default('%s-cloudflare' | format(issuer.name), true)) | ansible.builtin.to_json }}
               key: api-token
 {% if issuer.solver.cloudflare.dns_zones | default([]) | length > 0 %}
         selector:
@@ -36,7 +37,7 @@ spec:
 {% else %}
       - http01:
           ingress:
-{% if issuer.solver.http01.ingress_class | default('', true) | length > 0 %}
+{% if issuer.solver.http01.ingress_class | default('', true) | trim | length > 0 %}
             ingressClassName: {{ issuer.solver.http01.ingress_class | trim | ansible.builtin.to_json }}
 {% else %}
             {}

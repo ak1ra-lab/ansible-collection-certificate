@@ -69,7 +69,7 @@
       - issuer.solver.http01 is not defined or issuer.solver.http01 is mapping
       - issuer.eab is not defined or issuer.eab is mapping
       - issuer.email is not defined or issuer.email is string
-      - issuer.email | default(cert_manager_acme_email, true) | length > 0
+      - issuer.email | default(cert_manager_acme_email, true) | trim | length > 0
       - issuer.profile is not defined or issuer.profile is string
       - >-
         issuer.private_key_secret_name is not defined
@@ -83,7 +83,7 @@
         | ansible.builtin.difference(['name', 'server', 'email', 'profile',
                       'private_key_secret_name', 'solver', 'eab']) | length == 0
     fail_msg: >-
-      every ClusterIssuer ({{ issuer.name | default('#' ~ issuer_index) }})
+      every ClusterIssuer ({{ issuer.name | default('#%s' | format(issuer_index)) }})
       needs a DNS-label name, an https:// ACME server, a solver mapping, and
       an email (issuer.email or cert_manager_acme_email).  Optional profile
       must be a string and private_key_secret_name a DNS-label Secret name.
@@ -91,7 +91,7 @@
   loop: "{{ _cert_manager_issuer_indexes }}"
   loop_control:
     loop_var: issuer_index
-    label: "{{ issuer.name | default('#' ~ issuer_index) }}"
+    label: "{{ issuer.name | default('#%s' | format(issuer_index)) }}"
   vars:
     issuer: "{{ cert_manager_cluster_issuers[issuer_index] }}"
 
@@ -137,8 +137,8 @@
       - issuer.solver.cloudflare.api_token is not defined or issuer.solver.cloudflare.api_token is string
       - issuer.solver.cloudflare.secret_name is not defined or issuer.solver.cloudflare.secret_name is string
       - >-
-        issuer.solver.cloudflare.api_token | default('', true) | length > 0
-        or issuer.solver.cloudflare.secret_name | default('', true) | length > 0
+        issuer.solver.cloudflare.api_token | default('', true) | trim | length > 0
+        or issuer.solver.cloudflare.secret_name | default('', true) | trim | length > 0
       - (issuer.solver.cloudflare.dns_zones | default([])) is sequence
       - (issuer.solver.cloudflare.dns_zones | default([])) is not string
       - >-
@@ -146,10 +146,10 @@
         | select('string') | list | length
         == issuer.solver.cloudflare.dns_zones | default([]) | length
       - >-
-        (issuer.solver.cloudflare.secret_name | default(issuer.name ~ '-cloudflare', true))
+        (issuer.solver.cloudflare.secret_name | default('%s-cloudflare' | format(issuer.name), true))
         is ansible.builtin.match('^[a-z0-9]([-a-z0-9]*[a-z0-9])?$')
       - >-
-        (issuer.solver.cloudflare.secret_name | default(issuer.name ~ '-cloudflare', true)) | length <= 63
+        (issuer.solver.cloudflare.secret_name | default('%s-cloudflare' | format(issuer.name), true)) | length <= 63
       - >-
         issuer.solver.cloudflare.keys() | list
         | ansible.builtin.difference(['api_token', 'secret_name', 'dns_zones']) | length == 0
@@ -204,10 +204,10 @@
         or ((issuer.eab.hmac_key | trim | length >= 43)
             and (issuer.eab.hmac_key | trim) is ansible.builtin.match('^[A-Za-z0-9_-]+$'))
       - >-
-        (issuer.eab.secret_name | default(issuer.name ~ '-eab', true))
+        (issuer.eab.secret_name | default('%s-eab' | format(issuer.name), true))
         is ansible.builtin.match('^[a-z0-9]([-a-z0-9]*[a-z0-9])?$')
       - >-
-        (issuer.eab.secret_name | default(issuer.name ~ '-eab', true)) | length <= 63
+        (issuer.eab.secret_name | default('%s-eab' | format(issuer.name), true)) | length <= 63
       - >-
         issuer.eab.keys() | list
         | ansible.builtin.difference(['key_id', 'hmac_key', 'secret_name']) | length == 0
@@ -235,11 +235,11 @@
     _cert_manager_managed_secrets: >-
       {{ _cert_manager_managed_secrets
          + ([{'name': issuer.solver.cloudflare.secret_name
-                       | default(issuer.name ~ '-cloudflare', true),
+                       | default('%s-cloudflare' | format(issuer.name), true),
               'key': 'api-token',
-              'value': issuer.solver.cloudflare.api_token}]
+              'value': issuer.solver.cloudflare.api_token | trim}]
             if (issuer.solver.cloudflare is defined
-                and issuer.solver.cloudflare.api_token | default('', true) | length > 0)
+                and issuer.solver.cloudflare.api_token | default('', true) | trim | length > 0)
             else []) }}
   loop: "{{ _cert_manager_issuer_indexes }}"
   loop_control:
@@ -254,11 +254,11 @@
   ansible.builtin.set_fact:
     _cert_manager_managed_secrets: >-
       {{ _cert_manager_managed_secrets
-         + ([{'name': issuer.eab.secret_name | default(issuer.name ~ '-eab', true),
+         + ([{'name': issuer.eab.secret_name | default('%s-eab' | format(issuer.name), true),
               'key': 'secret',
-              'value': issuer.eab.hmac_key}]
+              'value': issuer.eab.hmac_key | trim}]
             if (issuer.eab is defined
-                and issuer.eab.hmac_key | default('', true) | length > 0)
+                and issuer.eab.hmac_key | default('', true) | trim | length > 0)
             else []) }}
   loop: "{{ _cert_manager_issuer_indexes }}"
   loop_control:
@@ -303,7 +303,7 @@
     _cert_manager_account_key_names: >-
       {{ _cert_manager_account_key_names | default([])
          + [issuer.private_key_secret_name
-               | default(issuer.name ~ '-account-key', true)] }}
+               | default('%s-account-key' | format(issuer.name), true)] }}
   loop: "{{ _cert_manager_issuer_indexes }}"
   loop_control:
     loop_var: issuer_index
@@ -315,9 +315,8 @@
   ansible.builtin.assert:
     that:
       - >-
-        _cert_manager_managed_secrets | map(attribute='name') | list
-        | ansible.builtin.difference(_cert_manager_account_key_names) | length
-        == _cert_manager_managed_secrets | length
+        _cert_manager_secret_entries.keys() | list
+        | ansible.builtin.intersect(_cert_manager_account_key_names) | length == 0
     fail_msg: >-
       a private_key_secret_name collides with a managed solver or EAB Secret;
       choose a distinct account key Secret name.

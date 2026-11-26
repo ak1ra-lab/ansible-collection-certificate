@@ -1,3 +1,4 @@
+---
 argument_specs:
   main:
     short_description: Manage cert-manager and ACME ClusterIssuers
@@ -86,6 +87,7 @@ argument_specs:
         description: ClusterIssuer definitions. Each entry needs name, server, and exactly one solver (cloudflare or http01);
           eab is optional.
         type: list
+        elements: dict
         default: []
         required: false
         no_log: true
