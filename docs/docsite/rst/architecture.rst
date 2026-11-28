@@ -33,6 +33,10 @@ Role families
    * - ``cert_manager``
      - Install cert-manager and declare ACME ``ClusterIssuer`` resources with
        solver or EAB credentials.
+   * - ``certspotter``
+     - Deploy SSLMate Cert Spotter from the Debian package, ``go_build``, or an
+       existing binary as a hardened systemd service with Telegram, DingTalk,
+       custom hooks, or native ``sendmail`` alerts.
 
 acme-dns flow
 -------------
@@ -63,6 +67,18 @@ resources. Applications or their Helm/GitOps owners create those, usually by
 annotating an Ingress with ``cert-manager.io/cluster-issuer``. The role can
 install or upgrade the controller, then declares ``ClusterIssuer`` resources
 and only the solver/EAB secrets that carry credentials.
+
+certspotter flow
+----------------
+
+``certspotter`` monitors public Certificate Transparency logs for a watchlist
+of domains. It installs the Debian package by default or builds upstream on the
+controller with ``ak1ra_lab.general.go_build``, runs ``certspotter.service``
+under a dedicated system account, and injects webhook credentials into
+``hooks.d`` scripts via a root-only ``0600`` ``EnvironmentFile``. Host mail
+delivery (such as ``msmtp-mta``) remains outside the role and integrates
+through ``certspotter_email_recipients`` and
+``certspotter_supplementary_groups``.
 
 Composition
 -----------

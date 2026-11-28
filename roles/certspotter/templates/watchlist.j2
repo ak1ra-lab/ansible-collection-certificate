@@ -1,0 +1,5 @@
+#jinja2: lstrip_blocks: True, trim_blocks: True
+# {{ ansible_managed }}
+{% for item in certspotter_watchlist %}
+{{ item | trim }}
+{% endfor %}

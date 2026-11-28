@@ -1,0 +1,60 @@
+---
+- name: "absent | Check whether certspotter.service unit exists"
+  ansible.builtin.stat:
+    path: "{{ __certspotter_systemd_unit_path }}"
+  register: __certspotter_unit_stat
+
+- name: "absent | Stop and disable certspotter.service"
+  when: not ansible_check_mode
+  ansible.builtin.systemd_service:
+    name: "{{ __certspotter_service_name }}.service"
+    enabled: false
+    state: stopped
+  failed_when: false
+
+- name: "absent | Remove certspotter systemd unit"
+  ansible.builtin.file:
+    path: "{{ __certspotter_systemd_unit_path }}"
+    state: absent
+  register: __certspotter_unit_removed
+
+- name: "absent | Remove certspotter apt package when install source is package"
+  when: certspotter_install_source == 'package'
+  ansible.builtin.apt:
+    name: certspotter
+    state: absent
+    purge: true
+
+- name: "absent | Remove certspotter binary when install source is go_build"
+  when:
+    - certspotter_install_source == 'go_build'
+    - __certspotter_bin | length > 0
+  ansible.builtin.file:
+    path: "{{ __certspotter_bin }}"
+    state: absent
+
+- name: "absent | Remove certspotter configuration, env, state, and cache paths"
+  ansible.builtin.file:
+    path: "{{ __certspotter_absent_path }}"
+    state: absent
+  loop: "{{ [certspotter_env_file, certspotter_config_dir, certspotter_state_dir, certspotter_cache_dir] | ansible.builtin.unique }}"
+  loop_control:
+    loop_var: __certspotter_absent_path
+    label: "{{ __certspotter_absent_path }}"
+
+- name: "absent | Remove certspotter system user"
+  ansible.builtin.user:
+    name: "{{ certspotter_user }}"
+    state: absent
+
+- name: "absent | Remove certspotter system group"
+  ansible.builtin.group:
+    name: "{{ certspotter_group }}"
+    state: absent
+
+- name: "absent | Reload systemd manager configuration"
+  when:
+    - not ansible_check_mode
+    - __certspotter_unit_stat.stat.exists | default(false) or (__certspotter_unit_removed is ansible.builtin.changed)
+  ansible.builtin.systemd_service:
+    daemon_reload: true

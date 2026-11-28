@@ -1,0 +1,7 @@
+---
+# certspotter scenario - install certspotter from Debian apt (default), deploy
+# a custom config directory, dedicated system user, EnvironmentFile=, native
+# email_recipients, and Telegram/DingTalk/custom hooks, then tear it down.
+#
+# The scenario inherits the shared test sequence from
+# extensions/molecule/config.yml.

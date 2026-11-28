@@ -1,0 +1,10 @@
+---
+- name: certspotter daemon-reload
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
+- name: certspotter restart certspotter.service
+  ansible.builtin.systemd_service:
+    name: "{{ __certspotter_service_name }}"
+    state: restarted
+    enabled: true

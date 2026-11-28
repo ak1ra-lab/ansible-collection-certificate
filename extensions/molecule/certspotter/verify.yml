@@ -1,0 +1,169 @@
+---
+# certspotter scenario - verify the apt-installed binary, rendered watchlist,
+# email_recipients, 0600 EnvironmentFile, shared lib/ engines, hooks.d
+# wrappers/scripts, hardened systemd unit, and running service state.
+
+- name: "Verify the certspotter deployment"
+  hosts: all
+  gather_facts: false
+  become: true
+  vars:
+    _certspotter_config_dir: /etc/certspotter-molecule
+    _certspotter_unit: /etc/systemd/system/certspotter.service
+  tasks:
+    - name: "Collect the certspotter binary"
+      ansible.builtin.stat:
+        path: /usr/bin/certspotter
+      register: _certspotter_bin
+
+    - name: "Assert the certspotter binary is executable"
+      ansible.builtin.assert:
+        that:
+          - _certspotter_bin.stat.exists
+          - _certspotter_bin.stat.executable
+        fail_msg: "/usr/bin/certspotter must exist and be executable"
+        quiet: true
+
+    - name: "Run certspotter -version"
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/certspotter
+          - -version
+      register: _certspotter_version
+      changed_when: false
+
+    - name: "Assert certspotter -version succeeded"
+      ansible.builtin.assert:
+        that:
+          - _certspotter_version.rc == 0
+          - _certspotter_version.stdout | length > 0
+        fail_msg: "certspotter -version must succeed and print version info"
+        quiet: true
+
+    - name: "Read the rendered watchlist"
+      ansible.builtin.slurp:
+        src: "{{ _certspotter_config_dir }}/watchlist"
+      register: _certspotter_watchlist_content
+
+    - name: "Assert the watchlist contains the configured domains"
+      ansible.builtin.assert:
+        that:
+          - "'.example.invalid' in _watchlist_text"
+          - "'app.example.invalid' in _watchlist_text"
+        fail_msg: "unexpected certspotter watchlist content"
+        quiet: true
+      vars:
+        _watchlist_text: "{{ _certspotter_watchlist_content.content | ansible.builtin.b64decode }}"
+
+    - name: "Read the rendered email_recipients file"
+      ansible.builtin.slurp:
+        src: "{{ _certspotter_config_dir }}/email_recipients"
+      register: _certspotter_email_content
+
+    - name: "Assert email_recipients contains the configured recipient"
+      ansible.builtin.assert:
+        that:
+          - "'security@example.invalid' in (_certspotter_email_content.content | ansible.builtin.b64decode)"
+        fail_msg: "unexpected certspotter email_recipients content"
+        quiet: true
+
+    - name: "Collect the certspotter EnvironmentFile metadata"
+      ansible.builtin.stat:
+        path: "{{ _certspotter_config_dir }}/certspotter.env"
+      register: _certspotter_env_stat
+
+    - name: "Read the certspotter EnvironmentFile"
+      no_log: true
+      ansible.builtin.slurp:
+        src: "{{ _certspotter_config_dir }}/certspotter.env"
+      register: _certspotter_env_content
+
+    - name: "Assert the EnvironmentFile is 0600 root:root and contains namespaced keys"
+      no_log: true
+      ansible.builtin.assert:
+        that:
+          - _certspotter_env_stat.stat.exists
+          - _certspotter_env_stat.stat.mode == '0600'
+          - _certspotter_env_stat.stat.pw_name == 'root'
+          - _certspotter_env_stat.stat.gr_name == 'root'
+          - "'CERTSPOTTER_HOOK_10_TELEGRAM_OPS_BOT_TOKEN=' in _env_text"
+          - "'CERTSPOTTER_HOOK_10_TELEGRAM_OPS_CHANNELS=' in _env_text"
+          - "'CERTSPOTTER_HOOK_11_TELEGRAM_AUDIT_BOT_TOKEN=' in _env_text"
+          - "'CERTSPOTTER_HOOK_20_DINGTALK_SEC_CHANNELS=' in _env_text"
+          - "'CUSTOM_HOOK_SECRET=' in _env_text"
+          - "'CERTSPOTTER_CUSTOM_FLAG=\"enabled\"' in _env_text"
+        fail_msg: "certspotter.env permissions or contents did not match expectations"
+        quiet: true
+      vars:
+        _env_text: "{{ _certspotter_env_content.content | ansible.builtin.b64decode }}"
+
+    - name: "Collect the deployed shared hook engines and hooks.d scripts"
+      ansible.builtin.stat:
+        path: "{{ _certspotter_config_dir }}/{{ _hook_relpath }}"
+      loop:
+        - lib/hook-telegram.py
+        - lib/hook-dingtalk.py
+        - hooks.d/10-telegram-ops
+        - hooks.d/11-telegram-audit
+        - hooks.d/20-dingtalk-sec
+        - hooks.d/90-custom
+      loop_control:
+        loop_var: _hook_relpath
+      register: _certspotter_hooks
+
+    - name: "Assert all enabled hook engines and wrappers are executable"
+      ansible.builtin.assert:
+        that:
+          - _hook_result.stat.exists
+          - _hook_result.stat.executable
+          - _hook_result.stat.mode == '0755'
+        fail_msg: "{{ _hook_result._hook_relpath }} must exist with mode 0755"
+        quiet: true
+      loop: "{{ _certspotter_hooks.results }}"
+      loop_control:
+        loop_var: _hook_result
+        label: "{{ _hook_result._hook_relpath }}"
+
+    - name: "Collect absent hook path"
+      ansible.builtin.stat:
+        path: "{{ _certspotter_config_dir }}/hooks.d/99-removed"
+      register: _certspotter_removed_hook
+
+    - name: "Assert absent hook does not exist"
+      ansible.builtin.assert:
+        that:
+          - not _certspotter_removed_hook.stat.exists
+        fail_msg: "hooks.d/99-removed must not exist"
+        quiet: true
+
+    - name: "Read the certspotter systemd unit"
+      ansible.builtin.slurp:
+        src: "{{ _certspotter_unit }}"
+      register: _certspotter_unit_content
+
+    - name: "Assert the systemd unit uses the dedicated user and EnvironmentFile="
+      ansible.builtin.assert:
+        that:
+          - "'User=certspotter' in _unit_text"
+          - "'Group=certspotter' in _unit_text"
+          - "'Environment=\"CERTSPOTTER_CONFIG_DIR=/etc/certspotter-molecule\"' in _unit_text"
+          - "'Environment=\"CERTSPOTTER_STATE_DIR=/var/lib/certspotter\"' in _unit_text"
+          - "'EnvironmentFile=/etc/certspotter-molecule/certspotter.env' in _unit_text"
+          - "'ExecStart=/usr/bin/certspotter -start_at_end -logs /etc/certspotter-molecule-logs.json' in _unit_text"
+        fail_msg: "unexpected certspotter.service unit content"
+        quiet: true
+      vars:
+        _unit_text: "{{ _certspotter_unit_content.content | ansible.builtin.b64decode }}"
+
+    - name: "Collect certspotter.service state"
+      ansible.builtin.systemd_service:
+        name: certspotter.service
+      register: _certspotter_service
+
+    - name: "Assert certspotter.service is enabled and active"
+      ansible.builtin.assert:
+        that:
+          - _certspotter_service.status.UnitFileState == 'enabled'
+          - _certspotter_service.status.ActiveState == 'active'
+        fail_msg: "certspotter.service must be enabled and active"
+        quiet: true

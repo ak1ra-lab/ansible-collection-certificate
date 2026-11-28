@@ -1,0 +1,32 @@
+---
+# certspotter scenario - assert the teardown removed all deployed artifacts.
+
+- name: "Verify the certspotter teardown"
+  hosts: all
+  gather_facts: false
+  become: true
+  tasks:
+    - name: "Collect the teardown paths"
+      ansible.builtin.stat:
+        path: "{{ _absent_path }}"
+      loop:
+        - /usr/bin/certspotter
+        - /etc/certspotter-molecule
+        - /etc/certspotter-molecule-logs.json
+        - /var/lib/certspotter
+        - /var/cache/certspotter
+        - /etc/systemd/system/certspotter.service
+      loop_control:
+        loop_var: _absent_path
+      register: _certspotter_absent
+
+    - name: "Assert the certspotter files are gone"
+      ansible.builtin.assert:
+        that:
+          - not _stat_item.stat.exists
+        fail_msg: "{{ _stat_item._absent_path }} must be gone after cleanup"
+        quiet: true
+      loop: "{{ _certspotter_absent.results }}"
+      loop_control:
+        loop_var: _stat_item
+        label: "{{ _stat_item._absent_path }}"

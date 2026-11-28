@@ -2,7 +2,7 @@ ak1ra_lab.certificate
 =====================
 
 Ansible collection for TLS certificate lifecycle management: acme-dns,
-certbot, and cert-manager. It is consumed alongside
+certbot, cert-manager, and certspotter. It is consumed alongside
 ``ak1ra_lab.general``, which provides the generic build and release helpers
 used by these roles.
 

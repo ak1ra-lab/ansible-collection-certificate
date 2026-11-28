@@ -1,0 +1,72 @@
+---
+# certspotter scenario - deploy certspotter via the Debian package with a
+# dedicated system user, custom config directory, root-only EnvironmentFile=,
+# email_recipients, and multi-channel Telegram/DingTalk/custom hooks.
+
+- name: "Deploy certspotter with notification hooks"
+  hosts: all
+  gather_facts: true
+  become: true
+  vars:
+    certspotter_state: present
+    certspotter_install_source: package
+    certspotter_watchlist:
+      - .example.invalid
+      - app.example.invalid
+    certspotter_email_recipients:
+      - security@example.invalid
+    certspotter_logs: /etc/certspotter-molecule-logs.json
+    certspotter_config_dir: /etc/certspotter-molecule
+    certspotter_notify_events:
+      - discovered_cert
+      - error
+    certspotter_notify_host_label: molecule-certspotter
+    certspotter_hooks:
+      - name: 10-telegram-ops
+        type: telegram
+        events:
+          - discovered_cert
+          - error
+        telegram:
+          bot_token: "123456:molecule-ops-token"
+          api_base_url: "http://127.0.0.1:18081"
+          channels:
+            - chat_id: "-1001234567890"
+              thread_id: "42"
+            - chat_id: "-1009876543210"
+              disable_notification: true
+      - name: 11-telegram-audit
+        type: telegram
+        events:
+          - discovered_cert
+        telegram:
+          bot_token: "654321:molecule-audit-token"
+          api_base_url: "http://127.0.0.1:18081"
+          channels:
+            - chat_id: "@molecule_audit"
+      - name: 20-dingtalk-sec
+        type: dingtalk
+        dingtalk:
+          channels:
+            - webhook_url: "http://127.0.0.1:18082/robot/send?access_token=molecule1"
+              secret: "SECmolecule"
+              at_mobiles:
+                - "13800138000"
+            - webhook_url: "http://127.0.0.1:18082/robot/send?access_token=molecule2"
+              keyword: "CT"
+      - name: 90-custom
+        type: custom
+        content: |
+          #!/bin/sh
+          exit 0
+        env:
+          CUSTOM_HOOK_SECRET: "molecule-secret"
+      - name: 99-removed
+        type: custom
+        state: absent
+    certspotter_extra_env:
+      CERTSPOTTER_CUSTOM_FLAG: "enabled"
+  tasks:
+    - name: "Include the certspotter role"
+      ansible.builtin.include_role:
+        name: ak1ra_lab.certificate.certspotter

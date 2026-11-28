@@ -1,0 +1,209 @@
+---
+- name: "configure | Ensure certspotter system group exists"
+  ansible.builtin.group:
+    name: "{{ certspotter_group }}"
+    system: true
+    state: present
+
+- name: "configure | Ensure certspotter system user exists"
+  ansible.builtin.user:
+    name: "{{ certspotter_user }}"
+    group: "{{ certspotter_group }}"
+    system: true
+    home: "{{ certspotter_state_dir }}"
+    create_home: false
+    shell: /usr/sbin/nologin
+    comment: "Cert Spotter CT log monitor"
+    state: present
+
+- name: "configure | Ensure certspotter state and cache directories exist"
+  ansible.builtin.file:
+    path: "{{ __certspotter_runtime_dir }}"
+    state: directory
+    owner: "{{ certspotter_user }}"
+    group: "{{ certspotter_group }}"
+    mode: "0750"
+  loop:
+    - "{{ certspotter_state_dir }}"
+    - "{{ certspotter_cache_dir }}"
+  loop_control:
+    loop_var: __certspotter_runtime_dir
+    label: "{{ __certspotter_runtime_dir }}"
+
+- name: "configure | Ensure certspotter configuration, hooks, and lib directories exist"
+  ansible.builtin.file:
+    path: "{{ __certspotter_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: >-
+    {{
+      [
+        certspotter_config_dir,
+        __certspotter_hooks_dir,
+        __certspotter_lib_dir,
+        certspotter_env_file | ansible.builtin.dirname,
+      ] | ansible.builtin.unique
+    }}
+  loop_control:
+    loop_var: __certspotter_dir
+    label: "{{ __certspotter_dir }}"
+
+- name: "configure | Render certspotter watchlist"
+  ansible.builtin.template:
+    src: watchlist.j2
+    dest: "{{ __certspotter_watchlist_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - certspotter restart certspotter.service
+
+- name: "configure | Render certspotter email_recipients when configured"
+  when: certspotter_email_recipients | length > 0
+  ansible.builtin.template:
+    src: email_recipients.j2
+    dest: "{{ __certspotter_email_recipients_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - certspotter restart certspotter.service
+
+- name: "configure | Remove certspotter email_recipients when empty"
+  when: certspotter_email_recipients | length == 0
+  ansible.builtin.file:
+    path: "{{ __certspotter_email_recipients_path }}"
+    state: absent
+  notify:
+    - certspotter restart certspotter.service
+
+- name: "configure | Render certspotter EnvironmentFile with secrets"
+  no_log: true
+  ansible.builtin.template:
+    src: certspotter.env.j2
+    dest: "{{ certspotter_env_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  notify:
+    - certspotter restart certspotter.service
+
+- name: "configure | Deploy shared built-in notification hook engines"
+  when: __certspotter_lib_hook['enabled'] | ansible.builtin.bool
+  ansible.builtin.copy:
+    src: "{{ __certspotter_lib_hook['src'] }}"
+    dest: "{{ __certspotter_lib_hook['dest'] }}"
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - name: telegram
+      enabled: "{{ __certspotter_has_telegram_hooks }}"
+      src: hook-telegram.py
+      dest: "{{ __certspotter_telegram_lib_path }}"
+    - name: dingtalk
+      enabled: "{{ __certspotter_has_dingtalk_hooks }}"
+      src: hook-dingtalk.py
+      dest: "{{ __certspotter_dingtalk_lib_path }}"
+  loop_control:
+    loop_var: __certspotter_lib_hook
+    label: "{{ __certspotter_lib_hook['name'] }}"
+  notify:
+    - certspotter restart certspotter.service
+
+- name: "configure | Remove unused built-in notification hook engines"
+  when: not (__certspotter_lib_hook['enabled'] | ansible.builtin.bool)
+  ansible.builtin.file:
+    path: "{{ __certspotter_lib_hook['dest'] }}"
+    state: absent
+  loop:
+    - name: telegram
+      enabled: "{{ __certspotter_has_telegram_hooks }}"
+      dest: "{{ __certspotter_telegram_lib_path }}"
+    - name: dingtalk
+      enabled: "{{ __certspotter_has_dingtalk_hooks }}"
+      dest: "{{ __certspotter_dingtalk_lib_path }}"
+  loop_control:
+    loop_var: __certspotter_lib_hook
+    label: "{{ __certspotter_lib_hook['name'] }}"
+  notify:
+    - certspotter restart certspotter.service
+
+- name: "configure | Deploy built-in hook wrappers under hooks.d"
+  when:
+    - (__certspotter_hook['state'] | default('present')) == 'present'
+    - __certspotter_hook['type'] in ['telegram', 'dingtalk']
+  no_log: true
+  ansible.builtin.template:
+    src: hook-wrapper.sh.j2
+    dest: "{{ __certspotter_hooks_dir }}/{{ __certspotter_hook['name'] }}"
+    owner: root
+    group: root
+    mode: "0755"
+  vars:
+    __certspotter_hook_id: "{{ __certspotter_hook['name'] | upper | ansible.builtin.regex_replace('[^A-Z0-9]+', '_') }}"
+    __certspotter_hook_script_path: >-
+      {{
+        __certspotter_telegram_lib_path
+        if __certspotter_hook['type'] == 'telegram'
+        else __certspotter_dingtalk_lib_path
+      }}
+  loop: "{{ certspotter_hooks }}"
+  loop_control:
+    loop_var: __certspotter_hook
+    label: "{{ __certspotter_hook['name'] }}"
+  notify:
+    - certspotter restart certspotter.service
+
+- name: "configure | Deploy custom certspotter hooks from file src"
+  when:
+    - (__certspotter_hook['state'] | default('present')) == 'present'
+    - __certspotter_hook['type'] == 'custom'
+    - __certspotter_hook['src'] is defined
+  no_log: true
+  ansible.builtin.copy:
+    src: "{{ __certspotter_hook['src'] }}"
+    dest: "{{ __certspotter_hooks_dir }}/{{ __certspotter_hook['name'] }}"
+    owner: root
+    group: root
+    mode: "0755"
+  loop: "{{ certspotter_hooks }}"
+  loop_control:
+    loop_var: __certspotter_hook
+    label: "{{ __certspotter_hook['name'] }}"
+  notify:
+    - certspotter restart certspotter.service
+
+- name: "configure | Deploy custom certspotter hooks from inline content"
+  when:
+    - (__certspotter_hook['state'] | default('present')) == 'present'
+    - __certspotter_hook['type'] == 'custom'
+    - __certspotter_hook['content'] is defined
+  no_log: true
+  ansible.builtin.copy:
+    content: "{{ __certspotter_hook['content'] }}"
+    dest: "{{ __certspotter_hooks_dir }}/{{ __certspotter_hook['name'] }}"
+    owner: root
+    group: root
+    mode: "0755"
+  loop: "{{ certspotter_hooks }}"
+  loop_control:
+    loop_var: __certspotter_hook
+    label: "{{ __certspotter_hook['name'] }}"
+  notify:
+    - certspotter restart certspotter.service
+
+- name: "configure | Remove absent certspotter hooks"
+  when: (__certspotter_hook['state'] | default('present')) == 'absent'
+  no_log: true
+  ansible.builtin.file:
+    path: "{{ __certspotter_hooks_dir }}/{{ __certspotter_hook['name'] }}"
+    state: absent
+  loop: "{{ certspotter_hooks }}"
+  loop_control:
+    loop_var: __certspotter_hook
+    label: "{{ __certspotter_hook['name'] }}"
+  notify:
+    - certspotter restart certspotter.service

@@ -1,0 +1,21 @@
+---
+# certspotter scenario - shared container preparation plus an empty local CT
+# log list so the daemon can start inside the container without external CT log
+# traffic.
+
+- name: "Run the shared container preparation"
+  ansible.builtin.import_playbook: ../shared/prepare.yml
+
+- name: "Create an empty local CT log list fixture for certspotter"
+  hosts: all
+  gather_facts: false
+  become: true
+  tasks:
+    - name: "Write the local CT log list fixture"
+      ansible.builtin.copy:
+        content: |
+          {"version": "1.0", "operators": []}
+        dest: /etc/certspotter-molecule-logs.json
+        owner: root
+        group: root
+        mode: "0644"

@@ -1,0 +1,387 @@
+---
+- name: "validate | Assert certspotter state, install source, account, and paths are valid"
+  ansible.builtin.assert:
+    that:
+      - certspotter_state in ['present', 'latest', 'absent']
+      - certspotter_install_source in ['package', 'go_build', 'existing']
+      - certspotter_user is string
+      - certspotter_user | trim | length > 0
+      - certspotter_user is not ansible.builtin.search('[\s\r\n]')
+      - certspotter_group is string
+      - certspotter_group | trim | length > 0
+      - certspotter_group is not ansible.builtin.search('[\s\r\n]')
+      - certspotter_config_dir is string
+      - certspotter_config_dir is ansible.builtin.match('^/')
+      - certspotter_state_dir is string
+      - certspotter_state_dir is ansible.builtin.match('^/')
+      - certspotter_cache_dir is string
+      - certspotter_cache_dir is ansible.builtin.match('^/')
+      - certspotter_env_file is string
+      - certspotter_env_file is ansible.builtin.match('^/')
+      - certspotter_install_dir is string
+      - certspotter_install_dir is ansible.builtin.match('^/')
+      - >-
+        certspotter_state == 'absent'
+        or (__certspotter_bin | length > 0 and __certspotter_bin is ansible.builtin.match('^/'))
+    fail_msg: >-
+      certspotter_state must be present, latest, or absent;
+      certspotter_install_source must be package, go_build, or existing;
+      certspotter_bin must be set to an absolute path when
+      certspotter_install_source is existing; and all directories and account
+      names must be valid.
+    quiet: true
+
+- name: "validate | Gather OS family facts when missing for package installs"
+  when:
+    - certspotter_install_source == 'package'
+    - ansible_facts['os_family'] is not defined
+  ansible.builtin.setup:
+    gather_subset:
+      - "!all"
+      - "!min"
+      - distribution
+
+- name: "validate | Assert package install source runs on Debian"
+  when: certspotter_install_source == 'package'
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] | default('') == 'Debian'
+    fail_msg: >-
+      certspotter_install_source=package requires Debian; use go_build or
+      existing on {{ ansible_facts['distribution'] | default('this platform') }}.
+    quiet: true
+
+- name: "validate | Assert certspotter watchlist is non-empty and well-formed"
+  when: certspotter_state != 'absent'
+  ansible.builtin.assert:
+    that:
+      - certspotter_watchlist is sequence
+      - certspotter_watchlist is not string
+      - certspotter_watchlist | length > 0
+      - certspotter_watchlist | select('string') | list | length == certspotter_watchlist | length
+      - >-
+        certspotter_watchlist
+        | map('trim')
+        | select('ansible.builtin.match', '^[^#\s]+$')
+        | list | length == certspotter_watchlist | length
+    fail_msg: >-
+      certspotter_watchlist must be a non-empty list of DNS names without
+      whitespace or comment prefixes (use ".example.com" for subdomains).
+    quiet: true
+
+- name: "validate | Assert certspotter runtime options are valid"
+  when: certspotter_state != 'absent'
+  ansible.builtin.assert:
+    that:
+      - certspotter_supplementary_groups is sequence
+      - certspotter_supplementary_groups is not string
+      - certspotter_supplementary_groups | select('string') | list | length == certspotter_supplementary_groups | length
+      - >-
+        certspotter_supplementary_groups
+        | map('trim')
+        | select('ansible.builtin.match', '^\S+$')
+        | list | length == certspotter_supplementary_groups | length
+      - certspotter_notify_timeout | int > 0
+      - >-
+        certspotter_healthcheck_interval | trim | length == 0
+        or (certspotter_healthcheck_interval | trim) is ansible.builtin.match('^[0-9]+(\.[0-9]+)?[hm]$')
+      - >-
+        certspotter_logs | trim | length == 0
+        or (certspotter_logs | trim) is ansible.builtin.match('^\S+$')
+      - certspotter_extra_args is sequence
+      - certspotter_extra_args is not string
+      - certspotter_extra_args | select('string') | list | length == certspotter_extra_args | length
+      - >-
+        certspotter_extra_args
+        | select('ansible.builtin.search', '[\r\n]')
+        | list | length == 0
+      - certspotter_email_recipients is sequence
+      - certspotter_email_recipients is not string
+      - certspotter_email_recipients | select('string') | list | length == certspotter_email_recipients | length
+      - >-
+        certspotter_email_recipients
+        | map('trim')
+        | select('ansible.builtin.match', '^[^#\s]+$')
+        | list | length == certspotter_email_recipients | length
+      - certspotter_notify_events is sequence
+      - certspotter_notify_events is not string
+      - certspotter_notify_events | select('string') | list | length == certspotter_notify_events | length
+      - >-
+        certspotter_notify_events
+        | map('trim')
+        | select('ansible.builtin.match', '^[A-Za-z0-9_.-]+$')
+        | list | length == certspotter_notify_events | length
+      - certspotter_notify_host_label is not ansible.builtin.search('[\r\n]')
+      - certspotter_hooks is sequence
+      - certspotter_hooks is not string
+      - >-
+        certspotter_install_source != 'go_build'
+        or (certspotter_go_build_repo_version | trim | length > 0
+            and certspotter_go_build_repo_version is not ansible.builtin.search('[\s\r\n]'))
+    fail_msg: >-
+      certspotter_notify_timeout must be positive,
+      certspotter_healthcheck_interval must be empty or match <number>[h|m],
+      certspotter_hooks must be a list, certspotter_go_build_repo_version must
+      be non-empty when using go_build, and list/string options must not
+      contain newlines.
+    quiet: true
+
+- name: "validate | Assert certspotter_hooks entries have valid metadata"
+  when:
+    - certspotter_state != 'absent'
+    - certspotter_hooks | length > 0
+  no_log: true
+  ansible.builtin.assert:
+    that:
+      - __certspotter_hook is mapping
+      - __certspotter_hook['name'] is defined
+      - __certspotter_hook['name'] is string
+      - __certspotter_hook['name'] is ansible.builtin.match('^[A-Za-z0-9][A-Za-z0-9._-]*$')
+      - __certspotter_hook['type'] is defined
+      - __certspotter_hook['type'] in ['telegram', 'dingtalk', 'custom']
+      - (__certspotter_hook['state'] | default('present')) in ['present', 'absent']
+      - >-
+        __certspotter_hook['events'] is not defined
+        or (
+          __certspotter_hook['events'] is sequence
+          and __certspotter_hook['events'] is not string
+          and (__certspotter_hook['events'] | select('string') | list | length == __certspotter_hook['events'] | length)
+          and (
+            __certspotter_hook['events']
+            | map('trim')
+            | select('ansible.builtin.match', '^[A-Za-z0-9_.-]+$')
+            | list | length == __certspotter_hook['events'] | length
+          )
+        )
+      - >-
+        (__certspotter_hook.keys() | list
+         | ansible.builtin.difference(['name', 'type', 'state', 'events', 'telegram', 'dingtalk', 'src', 'content', 'env'])
+         | length) == 0
+    fail_msg: >-
+      Each certspotter_hooks entry requires a safe name, type in
+      [telegram, dingtalk, custom], state in [present, absent], optional valid
+      events list, and only supported keys.
+    quiet: true
+  loop: "{{ certspotter_hooks }}"
+  loop_control:
+    loop_var: __certspotter_hook
+    label: "{{ __certspotter_hook['name'] | default('(unnamed)') }}"
+
+- name: "validate | Assert certspotter_hooks names and normalized IDs are unique"
+  when:
+    - certspotter_state != 'absent'
+    - certspotter_hooks | length > 0
+  no_log: true
+  ansible.builtin.assert:
+    that:
+      - (certspotter_hooks | map(attribute='name') | ansible.builtin.unique | list | length) == (certspotter_hooks | length)
+      - >-
+        (certspotter_hooks
+         | map(attribute='name')
+         | map('upper')
+         | map('ansible.builtin.regex_replace', '[^A-Z0-9]+', '_')
+         | ansible.builtin.unique | list | length)
+        == (certspotter_hooks | length)
+    fail_msg: >-
+      certspotter_hooks names must be unique and must not collide after
+      normalizing non-alphanumeric characters to uppercase underscores (for
+      example foo-bar and foo_bar).
+    quiet: true
+
+- name: "validate | Assert Telegram hook entries are valid"
+  when:
+    - certspotter_state != 'absent'
+    - __certspotter_hook['type'] == 'telegram'
+    - (__certspotter_hook['state'] | default('present')) == 'present'
+  no_log: true
+  ansible.builtin.assert:
+    that:
+      - __certspotter_hook['telegram'] is defined
+      - __certspotter_hook['telegram'] is mapping
+      - __certspotter_hook['dingtalk'] is not defined
+      - __certspotter_hook['src'] is not defined
+      - __certspotter_hook['content'] is not defined
+      - __certspotter_hook['env'] is not defined
+      - __certspotter_hook['telegram']['bot_token'] is defined
+      - __certspotter_hook['telegram']['bot_token'] is string
+      - __certspotter_hook['telegram']['bot_token'] | trim | length > 0
+      - __certspotter_hook['telegram']['bot_token'] is not ansible.builtin.search('[\r\n]')
+      - >-
+        (__certspotter_hook['telegram']['api_base_url'] | default('https://api.telegram.org') | trim)
+        is ansible.builtin.match('^https?://\S+$')
+      - __certspotter_hook['telegram']['channels'] is defined
+      - __certspotter_hook['telegram']['channels'] is sequence
+      - __certspotter_hook['telegram']['channels'] is not string
+      - __certspotter_hook['telegram']['channels'] | length > 0
+    fail_msg: >-
+      Telegram hook entries require telegram.bot_token, a valid http(s)
+      api_base_url, and a non-empty telegram.channels list, and must not set
+      dingtalk/src/content/env keys.
+    quiet: true
+  loop: "{{ certspotter_hooks }}"
+  loop_control:
+    loop_var: __certspotter_hook
+    label: "{{ __certspotter_hook['name'] }}"
+
+- name: "validate | Assert Telegram hook channels are valid"
+  when:
+    - certspotter_state != 'absent'
+    - __certspotter_tg_pair[0]['type'] == 'telegram'
+    - (__certspotter_tg_pair[0]['state'] | default('present')) == 'present'
+  no_log: true
+  ansible.builtin.assert:
+    that:
+      - __certspotter_tg_pair[1] is mapping
+      - __certspotter_tg_pair[1]['chat_id'] is defined
+      - (__certspotter_tg_pair[1]['chat_id'] | string | trim | length) > 0
+      - (__certspotter_tg_pair[1]['chat_id'] | string) is not ansible.builtin.search('[\r\n]')
+      - >-
+        __certspotter_tg_pair[1]['thread_id'] is not defined
+        or (__certspotter_tg_pair[1]['thread_id'] | string | trim | length) == 0
+        or (__certspotter_tg_pair[1]['thread_id'] | string | trim) is ansible.builtin.match('^[0-9]+$')
+    fail_msg: >-
+      Each telegram.channels item requires a non-empty single-line chat_id and
+      an optional numeric thread_id.
+    quiet: true
+  loop: >-
+    {{
+      certspotter_hooks
+      | selectattr('type', 'equalto', 'telegram')
+      | selectattr('telegram', 'defined')
+      | list
+      | ansible.builtin.subelements('telegram.channels', skip_missing=true)
+    }}
+  loop_control:
+    loop_var: __certspotter_tg_pair
+    label: "{{ __certspotter_tg_pair[0]['name'] }}"
+
+- name: "validate | Assert DingTalk hook entries are valid"
+  when:
+    - certspotter_state != 'absent'
+    - __certspotter_hook['type'] == 'dingtalk'
+    - (__certspotter_hook['state'] | default('present')) == 'present'
+  no_log: true
+  ansible.builtin.assert:
+    that:
+      - __certspotter_hook['dingtalk'] is defined
+      - __certspotter_hook['dingtalk'] is mapping
+      - __certspotter_hook['telegram'] is not defined
+      - __certspotter_hook['src'] is not defined
+      - __certspotter_hook['content'] is not defined
+      - __certspotter_hook['env'] is not defined
+      - __certspotter_hook['dingtalk']['channels'] is defined
+      - __certspotter_hook['dingtalk']['channels'] is sequence
+      - __certspotter_hook['dingtalk']['channels'] is not string
+      - __certspotter_hook['dingtalk']['channels'] | length > 0
+    fail_msg: >-
+      DingTalk hook entries require a non-empty dingtalk.channels list and must
+      not set telegram/src/content/env keys.
+    quiet: true
+  loop: "{{ certspotter_hooks }}"
+  loop_control:
+    loop_var: __certspotter_hook
+    label: "{{ __certspotter_hook['name'] }}"
+
+- name: "validate | Assert DingTalk hook channels are valid"
+  when:
+    - certspotter_state != 'absent'
+    - __certspotter_dt_pair[0]['type'] == 'dingtalk'
+    - (__certspotter_dt_pair[0]['state'] | default('present')) == 'present'
+  no_log: true
+  ansible.builtin.assert:
+    that:
+      - __certspotter_dt_pair[1] is mapping
+      - __certspotter_dt_pair[1]['webhook_url'] is defined
+      - (__certspotter_dt_pair[1]['webhook_url'] | string | trim) is ansible.builtin.match('^https?://\S+$')
+      - (__certspotter_dt_pair[1]['secret'] | default('') | string) is not ansible.builtin.search('[\r\n]')
+      - (__certspotter_dt_pair[1]['keyword'] | default('') | string) is not ansible.builtin.search('[\r\n]')
+      - >-
+        __certspotter_dt_pair[1]['at_mobiles'] is not defined
+        or (
+          __certspotter_dt_pair[1]['at_mobiles'] is sequence
+          and __certspotter_dt_pair[1]['at_mobiles'] is not string
+          and (
+            __certspotter_dt_pair[1]['at_mobiles']
+            | map('string')
+            | select('ansible.builtin.search', '[\r\n]')
+            | list | length == 0
+          )
+        )
+    fail_msg: >-
+      Each dingtalk.channels item requires a valid http(s) webhook_url and
+      single-line secret, keyword, and at_mobiles values.
+    quiet: true
+  loop: >-
+    {{
+      certspotter_hooks
+      | selectattr('type', 'equalto', 'dingtalk')
+      | selectattr('dingtalk', 'defined')
+      | list
+      | ansible.builtin.subelements('dingtalk.channels', skip_missing=true)
+    }}
+  loop_control:
+    loop_var: __certspotter_dt_pair
+    label: "{{ __certspotter_dt_pair[0]['name'] }}"
+
+- name: "validate | Assert custom hook entries are valid"
+  when:
+    - certspotter_state != 'absent'
+    - __certspotter_hook['type'] == 'custom'
+    - (__certspotter_hook['state'] | default('present')) == 'present'
+  no_log: true
+  ansible.builtin.assert:
+    that:
+      - __certspotter_hook['telegram'] is not defined
+      - __certspotter_hook['dingtalk'] is not defined
+      - >-
+        ((__certspotter_hook['src'] is defined and __certspotter_hook['src'] is string and __certspotter_hook['src'] | trim | length > 0)
+         != (__certspotter_hook['content'] is defined and __certspotter_hook['content'] is string and __certspotter_hook['content'] | length > 0))
+      - >-
+        __certspotter_hook['env'] is not defined
+        or (
+          __certspotter_hook['env'] is mapping
+          and (
+            __certspotter_hook['env'].keys()
+            | select('string')
+            | select('ansible.builtin.match', '^[A-Za-z_][A-Za-z0-9_]*$')
+            | list | length == __certspotter_hook['env'] | length
+          )
+          and (
+            __certspotter_hook['env'].values()
+            | map('string')
+            | select('ansible.builtin.search', '[\r\n]')
+            | list | length == 0
+          )
+        )
+    fail_msg: >-
+      Custom hook entries require exactly one of src or content (non-empty),
+      valid single-line env mappings when provided, and must not set telegram
+      or dingtalk keys.
+    quiet: true
+  loop: "{{ certspotter_hooks }}"
+  loop_control:
+    loop_var: __certspotter_hook
+    label: "{{ __certspotter_hook['name'] }}"
+
+- name: "validate | Assert certspotter_extra_env keys and values are valid"
+  when:
+    - certspotter_state != 'absent'
+    - certspotter_extra_env | length > 0
+  no_log: true
+  ansible.builtin.assert:
+    that:
+      - certspotter_extra_env is mapping
+      - >-
+        certspotter_extra_env.keys()
+        | select('string')
+        | select('ansible.builtin.match', '^[A-Za-z_][A-Za-z0-9_]*$')
+        | list | length == certspotter_extra_env | length
+      - >-
+        certspotter_extra_env.values()
+        | map('string')
+        | select('ansible.builtin.search', '[\r\n]')
+        | list | length == 0
+    fail_msg: >-
+      certspotter_extra_env keys must be valid environment variable identifiers
+      and values must not contain newlines.
+    quiet: true

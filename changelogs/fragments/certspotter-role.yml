@@ -1,0 +1,10 @@
+---
+minor_changes:
+  - >-
+    certspotter role - add a new role supporting ``present``/``latest``/``absent``
+    lifecycle states and ``package``/``go_build``/``existing`` install sources,
+    running SSLMate Cert Spotter as a hardened systemd service under a
+    dedicated system account and dispatching alerts through a unified
+    ``certspotter_hooks`` list (multi-channel Telegram, multi-channel DingTalk,
+    and custom scripts) or native ``sendmail`` (``email_recipients``) with hook
+    credentials loaded from a root-only ``EnvironmentFile``.

@@ -1,0 +1,64 @@
+#jinja2: lstrip_blocks: True, trim_blocks: True
+{% set exec_args = [__certspotter_bin] %}
+{% if certspotter_start_at_end | ansible.builtin.bool %}
+{% set _ = exec_args.append('-start_at_end') %}
+{% endif %}
+{% if certspotter_no_save | ansible.builtin.bool %}
+{% set _ = exec_args.append('-no_save') %}
+{% endif %}
+{% if certspotter_stdout | ansible.builtin.bool %}
+{% set _ = exec_args.append('-stdout') %}
+{% endif %}
+{% if certspotter_verbose | ansible.builtin.bool %}
+{% set _ = exec_args.append('-verbose') %}
+{% endif %}
+{% if certspotter_healthcheck_interval | trim | length > 0 %}
+{% set _ = exec_args.extend(['-healthcheck', certspotter_healthcheck_interval | trim]) %}
+{% endif %}
+{% if certspotter_logs | trim | length > 0 %}
+{% set _ = exec_args.extend(['-logs', certspotter_logs | trim]) %}
+{% endif %}
+{% for extra in certspotter_extra_args %}
+{% set _ = exec_args.append(extra) %}
+{% endfor %}
+# {{ ansible_managed }}
+[Unit]
+Description=Cert Spotter Certificate Transparency Log Monitor
+Documentation=https://github.com/SSLMate/certspotter
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ certspotter_user }}
+Group={{ certspotter_group }}
+{% if certspotter_supplementary_groups | length > 0 %}
+SupplementaryGroups={{ certspotter_supplementary_groups | map('trim') | join(' ') }}
+{% endif %}
+WorkingDirectory={{ certspotter_state_dir }}
+Environment="CERTSPOTTER_CONFIG_DIR={{ certspotter_config_dir }}"
+Environment="CERTSPOTTER_STATE_DIR={{ certspotter_state_dir }}"
+Environment="CERTSPOTTER_CACHE_DIR={{ certspotter_cache_dir }}"
+Environment="XDG_CACHE_HOME={{ certspotter_cache_dir }}"
+EnvironmentFile={{ certspotter_env_file }}
+ExecStart={{ exec_args | join(' ') }}
+Restart=on-failure
+RestartSec=30s
+
+# Hardening
+NoNewPrivileges={{ 'yes' if certspotter_no_new_privileges | ansible.builtin.bool else 'no' }}
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ReadWritePaths={{ certspotter_state_dir }} {{ certspotter_cache_dir }}
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -4,8 +4,8 @@ Playbooks
 =========
 
 ``ak1ra_lab.certificate`` is a role library. It ships the ``acme_dns``,
-``acme_dns_register``, ``certbot``, and ``cert_manager`` roles, but no runnable
-playbooks or scripts.
+``acme_dns_register``, ``certbot``, ``cert_manager``, and ``certspotter``
+roles, but no runnable playbooks or scripts.
 
 The role argument specs in ``roles/<role>/meta/argument_specs.yml`` are the
 canonical variable reference, and :doc:`collection_index` renders them as the

@@ -1,0 +1,159 @@
+---
+# ak1ra_lab.certificate.certspotter
+#
+# Deploy SSLMate Cert Spotter as a hardened systemd daemon running under a
+# dedicated system user to monitor public Certificate Transparency logs and
+# dispatch alerts via Telegram, DingTalk, custom hooks, or native sendmail.
+#
+# Architecture:
+#   1) Install certspotter from the Debian package (default), build upstream on
+#      localhost via ak1ra_lab.general.go_build, or use an existing binary
+#   2) Create the dedicated system user, group, and state/cache directories
+#   3) Deploy watchlist, optional email_recipients, hooks.d wrappers/scripts,
+#      shared lib/ hook engines, and a root-only 0600 .env file loaded via
+#      systemd EnvironmentFile=
+#   4) Deploy and enable the hardened certspotter.service systemd unit
+#   5) Support clean teardown via certspotter_state: absent
+
+# ── lifecycle & installation ─────────────────────────────────────────────────
+
+# Desired deployment state:
+#   present - install/configure and ensure certspotter.service is running
+#   latest  - like present, and upgrade the package when install_source=package
+#             (go_build version stays pinned unless certspotter_go_build_repo_version
+#             is explicitly set to "latest")
+#   absent  - stop/disable service and remove managed unit, config, hooks,
+#             state/cache directories, service account, and managed binary/package
+certspotter_state: "present"
+
+# How the certspotter binary is provided:
+#   package  - Debian apt package (/usr/bin/certspotter; recommended default)
+#   go_build - Build upstream on localhost via ak1ra_lab.general.go_build
+#   existing - Use a pre-installed binary at certspotter_bin
+certspotter_install_source: "package"
+
+# Absolute path to the certspotter executable. Derived from
+# certspotter_install_source when empty; required when
+# certspotter_install_source is existing.
+certspotter_bin: ""
+
+# ── watchlist & runtime options ──────────────────────────────────────────────
+
+# Domains to monitor (one per entry in watchlist). Required (non-empty) when
+# certspotter_state is present or latest. Prefix with a leading dot (e.g.
+# ".example.com") to monitor the domain and all subdomains, or omit the leading
+# dot (e.g. "example.com") to match only that exact hostname.
+certspotter_watchlist: []
+
+# Begin monitoring newly added CT logs at their current end rather than
+# downloading their entire historical contents. Strongly recommended for
+# production deployments; existing tracked logs always resume from state.
+certspotter_start_at_end: true
+# Do not keep permanent copies of discovered certificates in the state
+# directory. Note: temporary files for hook scripts under -no_save require
+# certspotter >= v0.24.0 (use certspotter_install_source=go_build on Debian 12/13).
+certspotter_no_save: false
+# Print discovered certificate reports to stdout (captured by journald).
+certspotter_stdout: false
+# Enable verbose logging to stderr (captured by journald).
+certspotter_verbose: false
+# Optional healthcheck interval (e.g. "24h" or "30m"). Empty omits -healthcheck
+# and uses certspotter's built-in default.
+certspotter_healthcheck_interval: ""
+# Optional custom CT log list file path or HTTPS URL (-logs). Empty uses
+# certspotter's built-in log list.
+certspotter_logs: ""
+# Additional CLI flags passed verbatim to certspotter.
+certspotter_extra_args: []
+
+# Native certspotter email_recipients file (uses the host's /usr/sbin/sendmail,
+# e.g. msmtp-mta, postfix, or dma). When using msmtp-mta with a 0640 root:msmtp
+# /etc/msmtprc, add "msmtp" to certspotter_supplementary_groups.
+certspotter_email_recipients: []
+
+# ── notification hooks ───────────────────────────────────────────────────────
+
+# Global network timeout in seconds for the built-in Telegram and DingTalk hooks.
+certspotter_notify_timeout: 15
+# Optional global default list of certspotter EVENT values forwarded by built-in
+# hooks (for example ["discovered_cert", "error"]). Empty forwards all events;
+# individual hooks can override this via their own `events` key.
+certspotter_notify_events: []
+# Optional label included in notification headers to identify the monitoring
+# host or environment. Empty uses the host's hostname at runtime.
+certspotter_notify_host_label: ""
+
+# List of notification hooks deployed under hooks.d/. Multiple hooks of the same
+# type are supported (for example separate bots or event routing), and built-in
+# Telegram/DingTalk hooks each support multiple channels in a single hook.
+#
+# Each entry supports:
+#   name:     required, unique filename inside hooks.d/ (e.g. "10-telegram-ops")
+#   type:     required, one of: telegram, dingtalk, custom
+#   state:    optional, present (default) or absent
+#   events:   optional list of EVENT names (overrides certspotter_notify_events)
+#
+#   telegram: required when type=telegram and state=present
+#     bot_token:                required, Telegram Bot API token (Vault)
+#     api_base_url:             optional, default "https://api.telegram.org"
+#     disable_notification:     optional bool default for channels (false)
+#     disable_web_page_preview: optional bool default for channels (true)
+#     channels:                 required non-empty list of targets:
+#       - chat_id:                  required, user/group/supergroup/@channel
+#         thread_id:                optional forum topic ID (message_thread_id)
+#         disable_notification:     optional bool override for this channel
+#         disable_web_page_preview: optional bool override for this channel
+#
+#   dingtalk: required when type=dingtalk and state=present
+#     channels:                 required non-empty list of robot targets:
+#       - webhook_url: required, DingTalk custom robot webhook URL (Vault)
+#         secret:      optional HMAC-SHA256 signing secret "SEC..." (Vault)
+#         keyword:     optional custom security keyword
+#         at_mobiles:  optional list of mobile numbers to @-mention
+#         is_at_all:   optional bool (default false)
+#
+#   src:      when type=custom and state=present, controller file path (relative
+#             or absolute, mutually exclusive with content)
+#   content:  when type=custom and state=present, inline script body (mutually
+#             exclusive with src)
+#   env:      optional KEY: VALUE secrets/vars for custom hooks, rendered into
+#             certspotter_env_file (0600 root:root)
+certspotter_hooks: []
+
+# Extra global KEY: VALUE environment variables written to certspotter_env_file
+# and exposed to certspotter and all hooks.d scripts (for example HTTP_PROXY,
+# HTTPS_PROXY, NO_PROXY). Keep secrets in Vault.
+certspotter_extra_env: {}
+
+# ── system user / group / paths / systemd ────────────────────────────────────
+
+# Dedicated service account and group.
+certspotter_user: "certspotter"
+certspotter_group: "certspotter"
+# Additional groups granted to certspotter.service via SupplementaryGroups=
+# (for example ["msmtp"] so certspotter can read 0640 root:msmtp /etc/msmtprc).
+certspotter_supplementary_groups: []
+# Set NoNewPrivileges=yes in certspotter.service. Set false only if native
+# email_recipients must invoke a setgid local sendmail binary such as Postfix
+# postdrop or dma. Not needed for msmtp-mta.
+certspotter_no_new_privileges: true
+
+certspotter_config_dir: "/etc/certspotter"
+certspotter_state_dir: "/var/lib/{{ certspotter_user }}"
+certspotter_cache_dir: "/var/cache/{{ certspotter_user }}"
+# Root-only (0600) systemd EnvironmentFile holding hook credentials and options.
+certspotter_env_file: "{{ certspotter_config_dir }}/certspotter.env"
+# Binary install directory when certspotter_install_source is go_build.
+certspotter_install_dir: "/usr/local/bin"
+
+# ── go_build parameters (certspotter_install_source: go_build) ───────────────
+
+# The upstream URL, package, static mode, target OS, and systemd service/unit
+# names are internal constants in vars/main.yml.
+# Release tag to build, or "latest" to resolve the highest upstream v* tag via
+# git ls-remote. Pinning an explicit tag is recommended because 0.x upstream
+# releases can change flags or Go toolchain requirements.
+certspotter_go_build_repo_version: "v0.26.2"
+# Target architecture and local build cache on the controller.
+certspotter_go_build_goarch: "amd64"
+certspotter_go_build_base_dir: "{{ lookup('ansible.builtin.env', 'HOME') }}/.cache/certspotter"

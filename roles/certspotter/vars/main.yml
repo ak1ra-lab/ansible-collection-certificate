@@ -1,0 +1,51 @@
+---
+# Internal constants and derived values. Callers should override the
+# certspotter_* keys in defaults/, not the entries below.
+
+# Upstream build identity (used when certspotter_install_source == 'go_build').
+__certspotter_go_build_repo_url: "https://github.com/SSLMate/certspotter.git"
+__certspotter_go_build_package: "./cmd/certspotter"
+__certspotter_go_build_static: true
+__certspotter_go_build_goos: "linux"
+
+# Effective binary path derived from certspotter_bin or certspotter_install_source.
+__certspotter_bin: >-
+  {{
+    certspotter_bin | trim
+    if certspotter_bin | trim | length > 0
+    else (
+      '/usr/bin/certspotter'
+      if certspotter_install_source == 'package'
+      else (
+        certspotter_install_dir ~ '/certspotter'
+        if certspotter_install_source == 'go_build'
+        else ''
+      )
+    )
+  }}
+
+# systemd service identity. The unit is installed under /etc/systemd/system,
+# overriding any package-shipped unit under /usr/lib/systemd/system.
+__certspotter_service_name: "certspotter"
+__certspotter_systemd_unit_path: "/etc/systemd/system/{{ __certspotter_service_name }}.service"
+
+# Managed paths inside the configuration directory.
+__certspotter_watchlist_path: "{{ certspotter_config_dir }}/watchlist"
+__certspotter_email_recipients_path: "{{ certspotter_config_dir }}/email_recipients"
+__certspotter_hooks_dir: "{{ certspotter_config_dir }}/hooks.d"
+__certspotter_lib_dir: "{{ certspotter_config_dir }}/lib"
+
+# Shared built-in hook engine scripts deployed under lib/.
+__certspotter_telegram_lib_path: "{{ __certspotter_lib_dir }}/hook-telegram.py"
+__certspotter_dingtalk_lib_path: "{{ __certspotter_lib_dir }}/hook-dingtalk.py"
+
+# Derived hook subsets (entries whose state defaults to or equals "present").
+__certspotter_present_hooks: >-
+  {{
+    (certspotter_hooks | rejectattr('state', 'defined') | list)
+    + (certspotter_hooks | selectattr('state', 'defined') | selectattr('state', 'equalto', 'present') | list)
+  }}
+__certspotter_has_telegram_hooks: >-
+  {{ (__certspotter_present_hooks | selectattr('type', 'equalto', 'telegram') | list | length) > 0 }}
+__certspotter_has_dingtalk_hooks: >-
+  {{ (__certspotter_present_hooks | selectattr('type', 'equalto', 'dingtalk') | list | length) > 0 }}

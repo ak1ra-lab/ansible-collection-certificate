@@ -1,7 +1,7 @@
 # ak1ra_lab.certificate
 
-Ansible collection for TLS certificate lifecycle management: acme-dns, certbot
-and cert-manager. It is consumed alongside
+Ansible collection for TLS certificate lifecycle management: acme-dns, certbot,
+cert-manager, and certspotter. It is consumed alongside
 [`ak1ra_lab.general`](https://github.com/ak1ra-lab/ansible-collection-general),
 which provides the generic build and release helpers used by these roles.
 
@@ -16,6 +16,7 @@ Release notes: [CHANGELOG.rst](CHANGELOG.rst)
 | [`acme_dns_register`](roles/acme_dns_register/README.md) | Register one acme-dns account per validation domain and create `_acme-challenge` CNAMEs. |
 | [`certbot`](roles/certbot/README.md) | Obtain and renew certificates with certbot from apt, PyPI, or an external binary. |
 | [`cert_manager`](roles/cert_manager/README.md) | Install cert-manager and declare ACME `ClusterIssuer` resources with per-issuer solvers. |
+| [`certspotter`](roles/certspotter/README.md) | Deploy SSLMate Cert Spotter from package, `go_build`, or an existing binary with Telegram, DingTalk, and native `sendmail` alerts. |
 
 The role argument specs (`roles/<role>/meta/argument_specs.yml`) are the
 canonical variable contracts, and the docs site renders them as the generated

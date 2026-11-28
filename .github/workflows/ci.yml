@@ -121,7 +121,7 @@ jobs:
           tmp=$(mktemp -d)
           uv run --no-sync ansible-galaxy collection install --force --no-deps \
             "$TARBALL" -p "$tmp/collections"
-          for role in acme_dns acme_dns_register cert_manager certbot; do
+          for role in acme_dns acme_dns_register cert_manager certbot certspotter; do
             ANSIBLE_COLLECTIONS_PATH="$tmp/collections" \
               uv run --no-sync ansible-doc -t role "ak1ra_lab.certificate.${role}" >/dev/null
           done

@@ -1,0 +1,19 @@
+---
+- name: "Validate certspotter role inputs"
+  ansible.builtin.import_tasks: validate.yml
+
+- name: "Remove certspotter when certspotter_state is absent"
+  when: certspotter_state == 'absent'
+  ansible.builtin.include_tasks: absent.yml
+
+- name: "Install, configure, and start certspotter"
+  when: certspotter_state != 'absent'
+  block:
+    - name: "Install or verify the certspotter binary"
+      ansible.builtin.include_tasks: install.yml
+
+    - name: "Configure certspotter watchlist, environment, and hooks"
+      ansible.builtin.include_tasks: configure.yml
+
+    - name: "Deploy and start the certspotter systemd service"
+      ansible.builtin.include_tasks: service.yml
