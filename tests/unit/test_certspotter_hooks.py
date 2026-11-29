@@ -68,6 +68,9 @@ def test_telegram_hook_fans_out_across_multiple_channels(
     monkeypatch.setenv("SUMMARY", "Certificate discovered for .example.com")
     monkeypatch.setenv("WATCH_ITEM", ".example.com")
     monkeypatch.setenv("CERT_SHA256", "deadbeef" * 8)
+    monkeypatch.setenv("ISSUER_DN", "CN=R10, O=Let's Encrypt, C=US")
+    monkeypatch.setenv("LOG_URI", "https://luoshu2027.trustasia.com/luoshu2027/")
+    monkeypatch.setenv("ENTRY_INDEX", "865020413")
     monkeypatch.setenv("JSON_FILENAME", str(cert_json))
     monkeypatch.setenv("CERTSPOTTER_NOTIFY_HOST_LABEL", "ct-monitor-01")
     monkeypatch.setenv("CERTSPOTTER_HOOK_TG_OPS_BOT_TOKEN", "12345:secret-token")
@@ -109,7 +112,11 @@ def test_telegram_hook_fans_out_across_multiple_channels(
     text = captured[0]["payload"]["text"]
     assert "ct-monitor-01" in text
     assert "a&lt;b.example.com" in text
-    assert "https://crt.sh/?q=" + ("deadbeef" * 8) in text
+    assert "CN=R10, O=Let&#x27;s Encrypt, C=US" in text
+    assert "<b>CT Log:</b> <code>luoshu2027.trustasia.com/luoshu2027</code>" in text
+    assert "<b>Log Index:</b> <code>865020413</code>" in text
+    assert "https://ctlogs.dev/search?q=" + ("deadbeef" * 8) in text
+    assert "https://search.censys.io/certificates/" + ("deadbeef" * 8) in text
 
     assert captured[1]["payload"]["chat_id"] == "-100999888"
     assert "message_thread_id" not in captured[1]["payload"]

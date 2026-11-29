@@ -108,6 +108,14 @@ def truncate(text: str, limit: int) -> str:
     return text[: limit - 3] + "..."
 
 
+def format_log_uri(log_uri: str) -> str:
+    cleaned = log_uri.strip().rstrip("/")
+    for scheme in ("https://", "http://"):
+        if cleaned.lower().startswith(scheme):
+            return cleaned[len(scheme) :]
+    return cleaned
+
+
 def build_message() -> str:
     event = os.environ.get("EVENT", "unknown").strip() or "unknown"
     summary = os.environ.get("SUMMARY", "").strip()
@@ -115,6 +123,7 @@ def build_message() -> str:
     cert_sha256 = os.environ.get("CERT_SHA256", "").strip()
     tbs_sha256 = os.environ.get("TBS_SHA256", "").strip()
     pubkey_sha256 = os.environ.get("PUBKEY_SHA256", "").strip()
+    issuer_dn = os.environ.get("ISSUER_DN", "").strip()
     parse_error = os.environ.get("CERT_PARSE_ERROR", "").strip()
     log_uri = os.environ.get("LOG_URI", "").strip()
     entry_index = os.environ.get("ENTRY_INDEX", "").strip()
@@ -159,12 +168,12 @@ def build_message() -> str:
         )
         lines.append(f"<b>IPs:</b> {formatted_ips}")
 
-    issuer = format_issuer(cert_data.get("issuer"))
+    issuer = issuer_dn or format_issuer(cert_data.get("issuer"))
     if issuer:
         lines.append(f"<b>Issuer:</b> {html.escape(truncate(issuer, 300))}")
 
-    not_before = str(cert_data.get("not_before") or "").strip()
-    not_after = str(cert_data.get("not_after") or "").strip()
+    not_before = str(cert_data.get("not_before") or os.environ.get("NOT_BEFORE") or "").strip()
+    not_after = str(cert_data.get("not_after") or os.environ.get("NOT_AFTER") or "").strip()
     if not_before or not_after:
         lines.append(
             f"<b>Validity:</b> <code>{html.escape(not_before or '?')}</code>"
@@ -180,11 +189,16 @@ def build_message() -> str:
     if parse_error:
         lines.append(f"<b>Parse Error:</b> {html.escape(truncate(parse_error, 400))}")
     if log_uri:
-        suffix = f" (index {entry_index})" if entry_index else ""
-        lines.append(f"<b>CT Log:</b> <code>{html.escape(log_uri + suffix)}</code>")
+        lines.append(f"<b>CT Log:</b> <code>{html.escape(format_log_uri(log_uri))}</code>")
+    if entry_index:
+        lines.append(f"<b>Log Index:</b> <code>{html.escape(entry_index)}</code>")
     if cert_sha256:
-        crtsh_url = f"https://crt.sh/?q={cert_sha256}"
-        lines.append(f'<a href="{html.escape(crtsh_url, quote=True)}">Inspect on crt.sh</a>')
+        ctlogs_url = f"https://ctlogs.dev/search?q={cert_sha256}"
+        censys_url = f"https://search.censys.io/certificates/{cert_sha256}"
+        lines.append(
+            f'<b>Inspect:</b> <a href="{html.escape(ctlogs_url, quote=True)}">ctlogs.dev</a>'
+            f' | <a href="{html.escape(censys_url, quote=True)}">Censys</a>'
+        )
 
     detail_body = ""
     if event != "discovered_cert" or not cert_data:

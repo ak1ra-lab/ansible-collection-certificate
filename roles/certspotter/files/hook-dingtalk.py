@@ -128,6 +128,14 @@ def sign_webhook_url(webhook_url: str, secret: str, timestamp_ms: int | None = N
     return f"{webhook_url}{separator}timestamp={ts}&sign={signature}"
 
 
+def format_log_uri(log_uri: str) -> str:
+    cleaned = log_uri.strip().rstrip("/")
+    for scheme in ("https://", "http://"):
+        if cleaned.lower().startswith(scheme):
+            return cleaned[len(scheme) :]
+    return cleaned
+
+
 def build_markdown(keyword: str = "") -> tuple[str, str]:
     event = os.environ.get("EVENT", "unknown").strip() or "unknown"
     summary = os.environ.get("SUMMARY", "").strip()
@@ -135,6 +143,7 @@ def build_markdown(keyword: str = "") -> tuple[str, str]:
     cert_sha256 = os.environ.get("CERT_SHA256", "").strip()
     tbs_sha256 = os.environ.get("TBS_SHA256", "").strip()
     pubkey_sha256 = os.environ.get("PUBKEY_SHA256", "").strip()
+    issuer_dn = os.environ.get("ISSUER_DN", "").strip()
     parse_error = os.environ.get("CERT_PARSE_ERROR", "").strip()
     log_uri = os.environ.get("LOG_URI", "").strip()
     entry_index = os.environ.get("ENTRY_INDEX", "").strip()
@@ -182,12 +191,12 @@ def build_markdown(keyword: str = "") -> tuple[str, str]:
         formatted_ips = ", ".join(f"`{ip}`" for ip in ip_addresses[:10])
         lines.append(f"- **IPs**: {formatted_ips}")
 
-    issuer = format_issuer(cert_data.get("issuer"))
+    issuer = issuer_dn or format_issuer(cert_data.get("issuer"))
     if issuer:
         lines.append(f"- **Issuer**: {truncate(issuer, 300)}")
 
-    not_before = str(cert_data.get("not_before") or "").strip()
-    not_after = str(cert_data.get("not_after") or "").strip()
+    not_before = str(cert_data.get("not_before") or os.environ.get("NOT_BEFORE") or "").strip()
+    not_after = str(cert_data.get("not_after") or os.environ.get("NOT_AFTER") or "").strip()
     if not_before or not_after:
         lines.append(f"- **Validity**: `{not_before or '?'}` -> `{not_after or '?'}`")
 
@@ -200,10 +209,14 @@ def build_markdown(keyword: str = "") -> tuple[str, str]:
     if parse_error:
         lines.append(f"- **Parse Error**: {truncate(parse_error, 400)}")
     if log_uri:
-        suffix = f" (index {entry_index})" if entry_index else ""
-        lines.append(f"- **CT Log**: `{log_uri}{suffix}`")
+        lines.append(f"- **CT Log**: `{format_log_uri(log_uri)}`")
+    if entry_index:
+        lines.append(f"- **Log Index**: `{entry_index}`")
     if cert_sha256:
-        lines.append(f"- **Reference**: [Inspect on crt.sh](https://crt.sh/?q={cert_sha256})")
+        lines.append(
+            f"- **Inspect**: [ctlogs.dev](https://ctlogs.dev/search?q={cert_sha256})"
+            f" | [Censys](https://search.censys.io/certificates/{cert_sha256})"
+        )
 
     detail_body = ""
     if event != "discovered_cert" or not cert_data:
