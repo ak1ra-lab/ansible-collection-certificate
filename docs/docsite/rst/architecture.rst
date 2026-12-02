@@ -80,6 +80,11 @@ delivery (such as ``msmtp-mta``) remains outside the role and integrates
 through ``certspotter_email_recipients`` and
 ``certspotter_supplementary_groups``.
 
+Cert Spotter continuously downloads CT log entries from multiple sources and
+can use substantial bandwidth. The default ``certspotter_start_at_end``
+skips historical entries for newly tracked logs. The systemd unit enables
+``IPAccounting=yes`` to track traffic for the service.
+
 Composition
 -----------
 

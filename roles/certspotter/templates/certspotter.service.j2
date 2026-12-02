@@ -44,6 +44,7 @@ EnvironmentFile={{ certspotter_env_file }}
 ExecStart={{ exec_args | join(' ') }}
 Restart=on-failure
 RestartSec=30s
+IPAccounting=yes
 
 # Hardening
 NoNewPrivileges={{ 'yes' if certspotter_no_new_privileges | ansible.builtin.bool else 'no' }}

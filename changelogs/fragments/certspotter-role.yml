@@ -8,3 +8,6 @@ minor_changes:
     ``certspotter_hooks`` list (multi-channel Telegram, multi-channel DingTalk,
     and custom scripts) or native ``sendmail`` (``email_recipients``) with hook
     credentials loaded from a root-only ``EnvironmentFile``.
+  - >-
+    certspotter role - document CT log bandwidth usage and enable systemd IP
+    accounting for ``certspotter.service``.

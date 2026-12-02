@@ -48,6 +48,23 @@ orthogonal:
   manages only configuration, hooks, and the systemd unit. Upgrades and removal
   of the external binary remain outside the role's scope.
 
+## CT Log Traffic
+
+Cert Spotter continuously downloads entries from multiple public CT logs.
+Bandwidth usage can be substantial even with a small watchlist, since the
+domain filter is applied locally after entries are downloaded. The default
+`certspotter_start_at_end: true` skips historical entries when a log is first
+tracked. Ongoing downloads and catch-up after downtime can still use
+significant bandwidth.
+
+The role enables `IPAccounting=yes` in `certspotter.service`. On hosts with
+systemd IP accounting support, check the service's ingress and egress byte
+counters with:
+
+```sh
+systemctl show certspotter.service -p IPIngressBytes -p IPEgressBytes
+```
+
 ## Notification Channels
 
 External webhook and custom script hooks are declared as a unified list of
