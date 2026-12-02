@@ -31,10 +31,10 @@
       names must be valid.
     quiet: true
 
-- name: "validate | Gather OS family facts when missing for package installs"
+- name: "validate | Gather OS family facts when needed by apt installs"
   when:
-    - certspotter_install_source == 'package'
     - ansible_facts['os_family'] is not defined
+    - certspotter_install_source == 'package' or (certspotter_state != 'absent' and certspotter_metrics_enabled | ansible.builtin.bool)
   ansible.builtin.setup:
     gather_subset:
       - "!all"
@@ -50,6 +50,47 @@
       certspotter_install_source=package requires Debian; use go_build or
       existing on {{ ansible_facts['distribution'] | default('this platform') }}.
     quiet: true
+
+- name: "validate | Assert the Cert Spotter metrics collector can be deployed"
+  when:
+    - certspotter_state != 'absent'
+    - certspotter_metrics_enabled | ansible.builtin.bool
+  ansible.builtin.assert:
+    that:
+      - certspotter_install_source == 'go_build'
+      - ansible_facts['os_family'] == 'Debian'
+      - >-
+        certspotter_go_build_repo_version is not ansible.builtin.match('^v[0-9]+\.[0-9]+\.[0-9]+$')
+        or certspotter_go_build_repo_version[1:] is ansible.builtin.version('0.25.0', '>=', version_type='semver')
+    fail_msg: >-
+      Cert Spotter metrics require a Debian-family target, certspotter_install_source=go_build,
+      and an upstream release that includes certspotter-metrics (v0.25.0 or newer).
+    quiet: true
+
+- name: "validate | Check the metrics timer schedule"
+  when:
+    - certspotter_state != 'absent'
+    - certspotter_metrics_enabled | ansible.builtin.bool
+  block:
+    - name: "validate | Require a single non-empty OnCalendar expression"
+      ansible.builtin.assert:
+        that:
+          - certspotter_metrics_on_calendar | trim | length > 0
+          - certspotter_metrics_on_calendar is not ansible.builtin.search('[\x00\r\n]')
+        fail_msg: "certspotter_metrics_on_calendar must be a single non-empty systemd calendar expression."
+        quiet: true
+
+    # Use the target's systemd parser to check syntax and timezone names.
+    - name: "validate | Parse the metrics schedule with systemd"
+      ansible.builtin.command:
+        argv:
+          - "systemd-analyze"
+          - "calendar"
+          - "--"
+          - '{{ certspotter_metrics_on_calendar }}'
+        expand_argument_vars: false
+      check_mode: false
+      changed_when: false
 
 - name: "validate | Assert certspotter watchlist is non-empty and well-formed"
   when: certspotter_state != 'absent'

@@ -8,3 +8,9 @@
     name: "{{ __certspotter_service_name }}"
     state: restarted
     enabled: true
+
+- name: "certspotter restart certspotter-metrics.timer"
+  when: not ansible_check_mode
+  ansible.builtin.systemd_service:
+    name: "certspotter-metrics.timer"
+    state: restarted

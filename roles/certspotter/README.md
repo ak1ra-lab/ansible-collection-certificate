@@ -65,6 +65,35 @@ counters with:
 systemctl show certspotter.service -p IPIngressBytes -p IPEgressBytes
 ```
 
+## Prometheus Metrics
+
+On Debian, enable the experimental
+[`certspotter-metrics`](https://github.com/SSLMate/certspotter/blob/master/man/certspotter-metrics.md)
+collector with the following role variables. Use Cert Spotter v0.25.0 or later.
+
+```yaml
+certspotter_install_source: go_build
+certspotter_metrics_enabled: true
+```
+
+The role builds both binaries from the same upstream release and installs
+them in `certspotter_install_dir` by default. It installs and starts Debian's
+`prometheus-node-exporter` package and enables
+`certspotter-metrics.timer`. The timer runs every five minutes by default.
+Set `certspotter_metrics_on_calendar` to a systemd calendar expression such as
+`hourly` to change the schedule. The oneshot service reads
+`certspotter_state_dir` and atomically writes
+`/var/lib/prometheus/node-exporter/certspotter.prom` for the package's
+default textfile collector. Prometheus can scrape the existing Node Exporter
+`/metrics` endpoint on port 9100 with the package defaults. If you customize
+Node Exporter, keep the textfile collector enabled and pointed at this
+directory.
+
+The per-log download backlog is
+`certspotter_log_max_sth_size - certspotter_log_download_position`.
+The upstream metric names and semantics may change while the collector is
+experimental.
+
 ## Notification Channels
 
 External webhook and custom script hooks are declared as a unified list of
@@ -193,3 +222,7 @@ Apply the role with `certspotter_state: absent` (keeping the matching
       vars:
         certspotter_state: absent
 ```
+
+Setting `certspotter_metrics_enabled: false` or `certspotter_state: absent`
+removes the role-managed metrics timer, service, binary, and textfile.
+Node Exporter stays installed for other collectors.

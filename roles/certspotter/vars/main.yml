@@ -4,9 +4,14 @@
 
 # Upstream build identity (used when certspotter_install_source == 'go_build').
 __certspotter_go_build_repo_url: "https://github.com/SSLMate/certspotter.git"
-__certspotter_go_build_package: "./cmd/certspotter"
 __certspotter_go_build_static: true
 __certspotter_go_build_goos: "linux"
+__certspotter_go_build_version: >-
+  {{
+    __certspotter_remote_tags.stdout_lines[0].split('\t')[1] | ansible.builtin.regex_replace('^refs/tags/', '')
+    if certspotter_go_build_repo_version == 'latest'
+    else certspotter_go_build_repo_version
+  }}
 
 # Effective binary path derived from certspotter_bin or certspotter_install_source.
 __certspotter_bin: >-
@@ -28,6 +33,12 @@ __certspotter_bin: >-
 # overriding any package-shipped unit under /usr/lib/systemd/system.
 __certspotter_service_name: "certspotter"
 __certspotter_systemd_unit_path: "/etc/systemd/system/{{ __certspotter_service_name }}.service"
+__certspotter_metrics_bin: "{{ certspotter_install_dir }}/certspotter-metrics"
+__certspotter_metrics_units:
+  - "certspotter-metrics.timer"
+  - "certspotter-metrics.service"
+__certspotter_metrics_textfile_dir: "/var/lib/prometheus/node-exporter"
+__certspotter_metrics_textfile: "{{ __certspotter_metrics_textfile_dir }}/certspotter.prom"
 
 # Managed paths inside the configuration directory.
 __certspotter_watchlist_path: "{{ certspotter_config_dir }}/watchlist"

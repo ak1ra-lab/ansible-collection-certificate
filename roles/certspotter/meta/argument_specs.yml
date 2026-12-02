@@ -35,6 +35,17 @@ argument_specs:
         type: str
         default: ''
         required: false
+      certspotter_metrics_enabled:
+        description: Build certspotter-metrics and publish CT log progress through the Debian
+          prometheus-node-exporter package. Requires the go_build install source and Cert Spotter v0.25.0 or newer.
+        type: bool
+        default: false
+        required: false
+      certspotter_metrics_on_calendar:
+        description: systemd OnCalendar expression for the metrics timer, such as hourly. The default runs every five minutes.
+        type: str
+        default: "*:0/5"
+        required: false
       certspotter_watchlist:
         description: List of DNS names to monitor. Required (non-empty) when certspotter_state is present or latest. Prefix
           with a leading dot (e.g. .example.com) to monitor a domain and all subdomains.

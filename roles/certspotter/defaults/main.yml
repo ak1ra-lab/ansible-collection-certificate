@@ -37,6 +37,12 @@ certspotter_install_source: "package"
 # certspotter_install_source is existing.
 certspotter_bin: ""
 
+# Collect CT log progress through the Debian Node Exporter package.
+# Requires certspotter_install_source: go_build and Cert Spotter v0.25.0 or newer.
+certspotter_metrics_enabled: false
+# systemd OnCalendar expression. The default runs every five minutes.
+certspotter_metrics_on_calendar: "*:0/5"
+
 # ── watchlist & runtime options ──────────────────────────────────────────────
 
 # Domains to monitor (one per entry in watchlist). Required (non-empty) when
@@ -148,8 +154,8 @@ certspotter_install_dir: "/usr/local/bin"
 
 # ── go_build parameters (certspotter_install_source: go_build) ───────────────
 
-# The upstream URL, package, static mode, target OS, and systemd service/unit
-# names are internal constants in vars/main.yml.
+# The upstream URL, static mode, target OS, and systemd unit names are
+# internal constants in vars/main.yml.
 # Release tag to build, or "latest" to resolve the highest upstream v* tag via
 # git ls-remote. Pinning an explicit tag is recommended because 0.x upstream
 # releases can change flags or Go toolchain requirements.

@@ -1,0 +1,37 @@
+---
+- name: "build | Compile the Cert Spotter command on localhost"
+  when: not ansible_check_mode
+  ansible.builtin.include_role:
+    name: "ak1ra_lab.general.go_build"
+    apply:
+      become: false
+  vars:
+    go_build_repo_url: '{{ __certspotter_go_build_repo_url }}'
+    go_build_repo_version: '{{ __certspotter_go_build_version }}'
+    go_build_package: './cmd/{{ __certspotter_build_name }}'
+    go_build_output_name: '{{ __certspotter_build_name }}'
+    go_build_static: '{{ __certspotter_go_build_static }}'
+    go_build_goos: '{{ __certspotter_go_build_goos }}'
+    go_build_goarch: '{{ certspotter_go_build_goarch }}'
+    go_build_base_dir: '{{ certspotter_go_build_base_dir }}'
+    # Older go_build releases publish these inputs as host facts after a build.
+    go_build_repo_dir: ""
+    go_build_chdir: ""
+
+- name: "build | Check for a cached binary in check mode"
+  when: ansible_check_mode
+  become: false
+  delegate_to: localhost
+  ansible.builtin.stat:
+    path: '{{ certspotter_go_build_base_dir }}/bin/{{ __certspotter_build_name }}'
+  register: __certspotter_cached_binary
+
+- name: "build | Install the Cert Spotter command"
+  when: not ansible_check_mode or __certspotter_cached_binary.stat.exists
+  ansible.builtin.copy:
+    src: '{{ __certspotter_cached_binary.stat.path if ansible_check_mode else go_build_binary_path }}'
+    dest: '{{ __certspotter_build_dest }}'
+    owner: root
+    group: root
+    mode: "0755"
+  notify: '{{ __certspotter_build_notify | default([]) }}'

@@ -1,0 +1,31 @@
+# {{ ansible_managed }}
+# Installed by ak1ra_lab.certificate.certspotter
+[Unit]
+Description=Collect Cert Spotter CT Log Metrics
+Documentation=https://github.com/SSLMate/certspotter/blob/master/man/certspotter-metrics.md
+After=certspotter.service
+
+[Service]
+Type=oneshot
+WorkingDirectory={{ __certspotter_metrics_textfile_dir }}
+# Quote complete assignments for systemd and preserve literal percent signs.
+Environment={{ ('CERTSPOTTER_STATE_DIR=' + certspotter_state_dir) | ansible.builtin.to_json(ensure_ascii=false) | replace('%', '%%') }}
+Environment={{ ('CERTSPOTTER_METRICS_BIN=' + __certspotter_metrics_bin) | ansible.builtin.to_json(ensure_ascii=false) | replace('%', '%%') }}
+# The temporary file lives beside the output so it can be published atomically.
+ExecStart=:/bin/sh -euc ' \
+    tempfile=$(mktemp .certspotter.prom.XXXXXX); \
+    cleanup() { rm -f -- "${tempfile}"; }; \
+    trap cleanup EXIT; \
+    trap "exit 143" TERM; \
+    "${CERTSPOTTER_METRICS_BIN}" > "${tempfile}"; \
+    chmod 0644 "${tempfile}"; \
+    mv -fT -- "${tempfile}" certspotter.prom; \
+    '
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX
+ReadWritePaths={{ __certspotter_metrics_textfile_dir }}

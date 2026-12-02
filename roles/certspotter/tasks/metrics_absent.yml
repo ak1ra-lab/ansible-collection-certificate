@@ -1,0 +1,36 @@
+---
+- name: "metrics_absent | Find the metrics units installed by this role"
+  ansible.builtin.find:
+    paths: "/etc/systemd/system"
+    patterns: '{{ __certspotter_metrics_units }}'
+    contains: '^# Installed by ak1ra_lab\.certificate\.certspotter$'
+  register: __certspotter_metrics_managed_units
+
+- name: "metrics_absent | Remove the Cert Spotter metrics collector"
+  when: __certspotter_metrics_managed_units.matched > 0
+  vars:
+    # Reverse name order stops the timer before the service.
+    __certspotter_metrics_unit_paths: '{{ __certspotter_metrics_managed_units.files | map(attribute="path") | sort(reverse=true) }}'
+  block:
+    - name: "metrics_absent | Stop scheduled and running collections"
+      when: not ansible_check_mode
+      ansible.builtin.systemd_service:
+        name: '{{ __certspotter_metrics_unit_path | ansible.builtin.basename }}'
+        state: stopped
+        enabled: "{{ false if __certspotter_metrics_unit_path.endswith('.timer') else omit }}"
+      loop: '{{ __certspotter_metrics_unit_paths }}'
+      loop_control:
+        loop_var: __certspotter_metrics_unit_path
+
+    - name: "metrics_absent | Remove the binary, textfile, and units"
+      ansible.builtin.file:
+        path: '{{ __certspotter_metrics_path }}'
+        state: absent
+      loop: '{{ [__certspotter_metrics_bin, __certspotter_metrics_textfile] + __certspotter_metrics_unit_paths }}'
+      loop_control:
+        loop_var: __certspotter_metrics_path
+
+    - name: "metrics_absent | Reload systemd after removing the metrics units"
+      when: not ansible_check_mode
+      ansible.builtin.systemd_service:
+        daemon_reload: true

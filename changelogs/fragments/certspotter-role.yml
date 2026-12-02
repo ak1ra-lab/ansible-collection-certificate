@@ -11,3 +11,6 @@ minor_changes:
   - >-
     certspotter role - document CT log bandwidth usage and enable systemd IP
     accounting for ``certspotter.service``.
+  - >-
+    certspotter role - optionally build and run ``certspotter-metrics`` with a
+    configurable systemd timer and Debian's Node Exporter textfile collector.

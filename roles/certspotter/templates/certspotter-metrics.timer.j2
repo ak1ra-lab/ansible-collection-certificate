@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+# Installed by ak1ra_lab.certificate.certspotter
+[Unit]
+Description=Schedule Cert Spotter CT Log Metrics Collection
+
+[Timer]
+OnCalendar={{ certspotter_metrics_on_calendar }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

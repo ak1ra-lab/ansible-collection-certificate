@@ -41,54 +41,14 @@
       Failed to resolve the latest v* tag from {{ __certspotter_go_build_repo_url }}.
     quiet: true
 
-- name: "install | Build certspotter binary on localhost"
-  when:
-    - certspotter_install_source == 'go_build'
-    - not ansible_check_mode
-  become: false
-  ansible.builtin.import_role:
-    name: ak1ra_lab.general.go_build
+- name: "install | Build and install certspotter"
+  when: certspotter_install_source == 'go_build'
+  ansible.builtin.include_tasks: build.yml
   vars:
-    go_build_repo_url: "{{ __certspotter_go_build_repo_url }}"
-    go_build_repo_version: >-
-      {{
-        (
-          __certspotter_remote_tags.stdout_lines[0].split('\t')[1]
-          | ansible.builtin.regex_replace('^refs/tags/', '')
-        )
-        if certspotter_go_build_repo_version == 'latest'
-        else certspotter_go_build_repo_version
-      }}
-    go_build_package: "{{ __certspotter_go_build_package }}"
-    go_build_output_name: certspotter
-    go_build_static: "{{ __certspotter_go_build_static }}"
-    go_build_goos: "{{ __certspotter_go_build_goos }}"
-    go_build_goarch: "{{ certspotter_go_build_goarch }}"
-    go_build_base_dir: "{{ certspotter_go_build_base_dir }}"
-
-- name: "install | Check whether the built certspotter binary exists on localhost"
-  when:
-    - certspotter_install_source == 'go_build'
-    - go_build_binary_path is defined
-  become: false
-  delegate_to: localhost
-  check_mode: false
-  ansible.builtin.stat:
-    path: "{{ go_build_binary_path }}"
-  register: __certspotter_binary_stat
-
-- name: "install | Copy built certspotter binary to target host"
-  when:
-    - certspotter_install_source == 'go_build'
-    - not ansible_check_mode or ((__certspotter_binary_stat.stat.exists | default(false)) | ansible.builtin.bool)
-  ansible.builtin.copy:
-    src: "{{ go_build_binary_path }}"
-    dest: "{{ __certspotter_bin }}"
-    owner: root
-    group: root
-    mode: "0755"
-  notify:
-    - certspotter restart certspotter.service
+    __certspotter_build_name: "certspotter"
+    __certspotter_build_dest: "{{ __certspotter_bin }}"
+    __certspotter_build_notify:
+      - "certspotter restart certspotter.service"
 
 - name: "install | Check existing certspotter binary on target host"
   when: certspotter_install_source == 'existing'

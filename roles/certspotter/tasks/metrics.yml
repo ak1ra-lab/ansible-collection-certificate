@@ -1,0 +1,42 @@
+---
+- name: "metrics | Install the Debian Node Exporter package"
+  ansible.builtin.apt:
+    name: "prometheus-node-exporter"
+    state: present
+    install_recommends: false
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: "metrics | Deploy the collector service and timer units"
+  ansible.builtin.template:
+    src: '{{ __certspotter_metrics_unit }}.j2'
+    dest: '/etc/systemd/system/{{ __certspotter_metrics_unit }}'
+    owner: root
+    group: root
+    mode: "0644"
+    backup: true
+  loop: '{{ __certspotter_metrics_units }}'
+  loop_control:
+    loop_var: __certspotter_metrics_unit
+  notify: "certspotter restart certspotter-metrics.timer"
+
+- name: "metrics | Build and install certspotter-metrics"
+  ansible.builtin.include_tasks: build.yml
+  vars:
+    __certspotter_build_name: "certspotter-metrics"
+    __certspotter_build_dest: '{{ __certspotter_metrics_bin }}'
+
+- name: "metrics | Enable and start Node Exporter"
+  when: not ansible_check_mode
+  ansible.builtin.systemd_service:
+    name: "prometheus-node-exporter.service"
+    state: started
+    enabled: true
+
+- name: "metrics | Enable and start the collector timer"
+  when: not ansible_check_mode
+  ansible.builtin.systemd_service:
+    name: "certspotter-metrics.timer"
+    daemon_reload: true
+    state: started
+    enabled: true

@@ -85,6 +85,13 @@ can use substantial bandwidth. The default ``certspotter_start_at_end``
 skips historical entries for newly tracked logs. The systemd unit enables
 ``IPAccounting=yes`` to track traffic for the service.
 
+On Debian, ``certspotter_metrics_enabled`` builds the experimental
+``certspotter-metrics`` command alongside Cert Spotter from the same upstream
+release. A systemd timer publishes CT log progress in Debian's default Node
+Exporter textfile collector directory. The timer runs every five minutes by
+default and accepts a systemd calendar expression via
+``certspotter_metrics_on_calendar``.
+
 Composition
 -----------
 
