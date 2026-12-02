@@ -4,6 +4,41 @@ ak1ra\_lab.certificate Collection Release Notes
 
 .. contents:: Topics
 
+v0.2.0
+======
+
+Release Summary
+---------------
+
+Add the ``certspotter`` role for Certificate Transparency monitoring and optional Prometheus metrics. This release also improves repeat deployments and check mode across the ACME roles and documents platform support changes for upgrades from v0.1.0.
+
+Minor Changes
+-------------
+
+- Add the ``certspotter`` role with ``present``/``latest``/``absent`` lifecycle states and ``package``/``go_build``/``existing`` install sources, running SSLMate Cert Spotter as a hardened systemd service under a dedicated system account and dispatching alerts through a unified ``certspotter_hooks`` list (multi-channel Telegram, multi-channel DingTalk, and custom scripts) or native ``sendmail`` (``email_recipients``) with hook credentials loaded from a root-only ``EnvironmentFile``.
+- Documentation linting now passes ``docs/docsite/antsibull-docs.cfg`` to antsibull-docs, which disables the default ``~/antsibull.log`` file emitter while keeping warnings on stderr.
+- Enable systemd IP accounting for ``certspotter.service`` to track CT log traffic.
+- Publish optional Cert Spotter metrics through Debian's Node Exporter textfile collector on a configurable systemd timer.
+- The CI, docs, release and Dependabot workflows, the ``just`` recipes, pre-commit hooks, and the editor/YAML formatter scaffolding are aligned with the sibling ``general`` and ``network`` collections.
+- The ``acme_dns_register`` role now persists the controller-side account registry as ``host_vars/<host>/acme_dns_credentials.yml``. The ``acme_dns_register`` and ``certbot`` roles still read an existing ``acme_dns_credentials.yaml`` from an earlier version as a fallback, so existing registrations are not repeated; when both files exist, the ``.yml`` registry takes precedence.
+- The weekly ansible-core devel/milestone sanity jobs now recognize the intentional ``acmedns-auth.py.j2`` template shebang on ansible-core 2.22 and 2.23, matching the existing 2.19-2.21 sanity ignore entries.
+- ``acme_dns`` now defaults to ``~/.cache/acme-dns`` on the controller for Go builds. Set ``acme_dns_go_build_base_dir`` to ``/tmp/acme-dns`` to keep using an existing cache at the previous default path.
+- ``acme_dns`` validates that the server IP, zone, nameserver and administrator contact are supplied. ``certbot`` validates its timer, ``cli.ini`` and logrotate management flags as booleans.
+
+Breaking Changes / Porting Guide
+--------------------------------
+
+- Remove Ubuntu 22.04 and 24.04 from the declared support for the existing roles. The managed-node test matrix covers Debian 12 and 13.
+
+Bugfixes
+--------
+
+- The ``acme_dns_register`` and ``certbot`` roles now check for the persisted ``acme_dns_credentials.yml`` registry on the Ansible controller. The check previously ran on the managed host, so the controller-side registry was never found and ``certbot`` re-registered every acme-dns account on each run with ``certbot_acmedns_register=true``, including runs that only changed how certificate domains were grouped into lineages.
+- ``acme_dns_register`` trims whitespace from validation domains, hides API responses from task logs and evaluates only existing accounts in check mode.
+- ``acme_dns`` passes the configured ``config.cfg`` path to the systemd service so custom configuration directories work. Check mode skips compilation and service startup.
+- ``cert_manager`` allows issuers to share identical managed Secret entries while still rejecting conflicting credentials and account-key name collisions. It masks sensitive task output and skips readiness waits for check-mode installs.
+- ``certbot`` compares normalized, deduplicated subject alternative names to avoid unnecessary reissuance, limits the scope of external account binding arguments, and skips issuance and timer changes in check mode.
+
 v0.1.0
 ======
 

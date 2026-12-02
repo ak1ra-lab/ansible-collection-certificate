@@ -78,6 +78,7 @@ controller and create no containers.
 | `certbot_pypi` | PyPI install into the managed venv, Cloudflare plugin, credentials, hook, cli.ini, logrotate and systemd units |
 | `certbot_acmedns` | per-validation-domain acme-dns auth hook selection against a fake `/update` API |
 | `cert_manager_render` | ClusterIssuer/Secret rendering, per-issuer Cloudflare and HTTP-01 solvers, EAB, shared/reference-only Secrets, manifest permissions (no cluster required) |
+| `certspotter` | Debian package install, custom configuration directory, systemd service, native email recipients, hook configuration and teardown |
 
 The managed nodes are the Debian 12/13 systemd images from
 [ak1ra-lab/docker-systemd](https://github.com/ak1ra-lab/docker-systemd).
@@ -131,19 +132,16 @@ just docs-serve   # http://127.0.0.1:8000
 
 ## Releases
 
-Release order for the `ak1ra_lab` collections:
-
-1. `ak1ra_lab.general 0.4.0`
-2. `ak1ra_lab.certificate 0.1.0` (requires general `>=0.4.0`)
-3. `ak1ra_lab.network 0.4.0` (requires general `>=0.4.0`)
+Check that the `ak1ra_lab.general` version required by `galaxy.yml` is
+available on Galaxy before releasing this collection.
 
 Per release:
 
-1. Update `version` in `galaxy.yml` and run
-   `just changelog-release X.Y.Z` plus `just changelog-generate`.
-2. Run the full local gate: the lint/typecheck checks above, the supported
-   `ansible-test sanity`/unit environments, the release-scope Molecule
-   scenarios, and `just docs-build`.
+1. Update `version` in `galaxy.yml` and `pyproject.toml`, run `uv lock`, and
+   run `just changelog-release X.Y.Z` plus `just changelog-generate`.
+2. Run `just all`, the supported `ansible-test sanity` and unit environments,
+   and the release-scope Molecule scenarios. Use `just molecule-test` when
+   changes span all roles.
 3. Build and inspect the artifact with `just build`; verify `meta/runtime.yml`
    is in the tarball and run `galaxy-importer`.
 4. Commit the release and tag it `vX.Y.Z`. The tag must match `galaxy.yml`.

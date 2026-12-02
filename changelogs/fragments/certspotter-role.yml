@@ -1,7 +1,7 @@
 ---
 minor_changes:
   - >-
-    certspotter role - add a new role supporting ``present``/``latest``/``absent``
+    Add the ``certspotter`` role with ``present``/``latest``/``absent``
     lifecycle states and ``package``/``go_build``/``existing`` install sources,
     running SSLMate Cert Spotter as a hardened systemd service under a
     dedicated system account and dispatching alerts through a unified
@@ -9,8 +9,8 @@ minor_changes:
     and custom scripts) or native ``sendmail`` (``email_recipients``) with hook
     credentials loaded from a root-only ``EnvironmentFile``.
   - >-
-    certspotter role - document CT log bandwidth usage and enable systemd IP
-    accounting for ``certspotter.service``.
+    Enable systemd IP accounting for ``certspotter.service`` to track CT log
+    traffic.
   - >-
-    certspotter role - optionally build and run ``certspotter-metrics`` with a
-    configurable systemd timer and Debian's Node Exporter textfile collector.
+    Publish optional Cert Spotter metrics through Debian's Node Exporter
+    textfile collector on a configurable systemd timer.

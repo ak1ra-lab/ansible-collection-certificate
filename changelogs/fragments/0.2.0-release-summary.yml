@@ -1,0 +1,6 @@
+---
+release_summary: >-
+  Add the ``certspotter`` role for Certificate Transparency monitoring and
+  optional Prometheus metrics. This release also improves repeat deployments
+  and check mode across the ACME roles and documents platform support changes
+  for upgrades from v0.1.0.

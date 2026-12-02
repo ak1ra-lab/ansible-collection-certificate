@@ -45,8 +45,20 @@
   become: false
   vars:
     _molecule_checkout_id: "{{ (lookup('ansible.builtin.env', 'MOLECULE_PROJECT_DIRECTORY') | ansible.builtin.to_uuid)[:8] }}"
+    _molecule_build_dir: '/tmp/molecule-ak1ra-certificate-acme-dns-build-{{ _molecule_checkout_id }}'
   tasks:
-    - name: remove the controller build cache
+    # Go creates read-only module directories and handles their permissions during cleanup.
+    - name: "Clean the scenario Go module cache"
+      ansible.builtin.command:
+        argv:
+          - go
+          - clean
+          - -modcache
+        removes: '{{ _molecule_build_dir }}/pkg/mod'
+      environment:
+        GOMODCACHE: '{{ _molecule_build_dir }}/pkg/mod'
+
+    - name: "Remove the controller build cache"
       ansible.builtin.file:
-        path: "/tmp/molecule-ak1ra-certificate-acme-dns-build-{{ _molecule_checkout_id }}"
+        path: '{{ _molecule_build_dir }}'
         state: absent

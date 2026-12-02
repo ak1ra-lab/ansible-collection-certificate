@@ -1,0 +1,32 @@
+---
+breaking_changes:
+  - >-
+    Remove Ubuntu 22.04 and 24.04 from the declared support for the existing
+    roles. The managed-node test matrix covers Debian 12 and 13.
+minor_changes:
+  - >-
+    ``acme_dns`` now defaults to ``~/.cache/acme-dns`` on the controller for
+    Go builds. Set ``acme_dns_go_build_base_dir`` to ``/tmp/acme-dns`` to keep
+    using an existing cache at the previous default path.
+  - >-
+    ``acme_dns`` validates that the server IP, zone, nameserver and
+    administrator contact are supplied. ``certbot`` validates its timer,
+    ``cli.ini`` and logrotate management flags as booleans.
+bugfixes:
+  - >-
+    ``acme_dns`` passes the configured ``config.cfg`` path to the systemd
+    service so custom configuration directories work. Check mode skips
+    compilation and service startup.
+  - >-
+    ``acme_dns_register`` trims whitespace from validation domains, hides
+    API responses from task logs and evaluates only existing accounts in
+    check mode.
+  - >-
+    ``certbot`` compares normalized, deduplicated subject alternative names
+    to avoid unnecessary reissuance, limits the scope of external account
+    binding arguments, and skips issuance and timer changes in check mode.
+  - >-
+    ``cert_manager`` allows issuers to share identical managed Secret entries
+    while still rejecting conflicting credentials and account-key name
+    collisions. It masks sensitive task output and skips readiness waits
+    for check-mode installs.

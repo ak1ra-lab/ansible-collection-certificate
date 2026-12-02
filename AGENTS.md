@@ -21,8 +21,8 @@ the URL is a fallback, not the normal workflow.
 
 ## Layout
 
-- Roles: `acme_dns`, `acme_dns_register`, `certbot`, and `cert_manager` under
-  `roles/`.
+- Roles: `acme_dns`, `acme_dns_register`, `certbot`, `cert_manager`, and
+  `certspotter` under `roles/`.
 - The roles depend on `ak1ra_lab.general` helpers such as `go_build`,
   `pyproject_install`, and `github_releases_info`; references to that
   collection are intentional.
@@ -60,9 +60,8 @@ hand.
 - Ansible: `just ansible-lint` (production profile) and **tox-ansible**
   (`just tox <env>`, `just unit-test`).
 - Molecule: `just molecule-test` or `just molecule-test-one <scenario>`.
-  Scenarios include `acme_dns_register_basic`, `certbot_apt`, `certbot_pypi`,
-  `certbot_acmedns`, and `cert_manager_render`; the first and last are
-  controller-only.
+  `acme_dns_register_basic` and `cert_manager_render` are controller-only.
+  See `CONTRIBUTING.md` for scenario coverage.
 - Docs and changelog: `just docs-lint`, `just docs-build`, and
   `just changelog-lint`, using antsibull-docs/antsibull-changelog.
   `CHANGELOG.rst` is generated and must not be edited by hand.
@@ -82,5 +81,5 @@ hand.
   consistent with the existing layout and naming.
 - Do not add unpublished-dependency workarounds to CI, tests, docs, or release.
 - Do not edit installed copies under `.ansible/`, `.tox/`, or `.venv/`.
-- Release order: `general 0.4.0`, `certificate 0.1.0`, `network 0.4.0`; the tag
-  `vX.Y.Z` matches `galaxy.yml`, and publishing uses the protected workflow only.
+- The release tag `vX.Y.Z` matches `galaxy.yml`. Publish through the protected
+  workflow once the required version of `ak1ra_lab.general` is available on Galaxy.

@@ -3,8 +3,12 @@
 # validation domain against a fake API on localhost.  No Cloudflare token is
 # used, so the manual CNAME prompt is disabled.
 #
-# The role runs entirely on the controller, so this scenario does not create
-# managed-node containers and its sequence has no create/destroy steps.
+# The destroy action clears the controller fixtures and resets Molecule's
+# prepare state before the test starts.
+
+ansible:
+  playbooks:
+    destroy: "cleanup.yml"
 
 scenario:
   converge_sequence:
@@ -13,7 +17,7 @@ scenario:
     - converge
   test_sequence:
     - dependency
-    - cleanup
+    - destroy
     - syntax
     - prepare
     - converge

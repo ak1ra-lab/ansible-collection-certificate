@@ -16,7 +16,7 @@ Release notes: [CHANGELOG.rst](CHANGELOG.rst)
 | [`acme_dns_register`](roles/acme_dns_register/README.md) | Register one acme-dns account per validation domain and create `_acme-challenge` CNAMEs. |
 | [`certbot`](roles/certbot/README.md) | Obtain and renew certificates with certbot from apt, PyPI, or an external binary. |
 | [`cert_manager`](roles/cert_manager/README.md) | Install cert-manager and declare ACME `ClusterIssuer` resources with per-issuer solvers. |
-| [`certspotter`](roles/certspotter/README.md) | Deploy SSLMate Cert Spotter from package, `go_build`, or an existing binary with Telegram, DingTalk, and native `sendmail` alerts. |
+| [`certspotter`](roles/certspotter/README.md) | Monitor Certificate Transparency logs with SSLMate Cert Spotter, configurable alert hooks and optional Prometheus metrics. |
 
 The role argument specs (`roles/<role>/meta/argument_specs.yml`) are the
 canonical variable contracts, and the docs site renders them as the generated
@@ -62,7 +62,7 @@ Or pin it in a consumer `requirements.yml`:
 ---
 collections:
   - name: ak1ra_lab.certificate
-    version: ">=0.1.0"
+    version: ">=0.2.0"
 ```
 
 ```shell
@@ -70,7 +70,7 @@ ansible-galaxy collection install -r requirements.yml
 ```
 
 Galaxy also installs `ak1ra_lab.general >= 0.4.0`, `community.general`, and
-`kubernetes.core`. The `0.1.0` release is the first Galaxy release.
+`kubernetes.core`.
 
 See [Getting started](docs/docsite/rst/getting-started.rst) for control-node
 requirements.
@@ -91,11 +91,8 @@ releases are limited to compatible fixes.
 - The `galaxy.yml` version, the Git tag (`vX.Y.Z`), and the changelog release
   must match for every release.
 
-Release order for the `ak1ra_lab` collections:
-
-1. `ak1ra_lab.general 0.4.0`
-2. `ak1ra_lab.certificate 0.1.0` (depends on general `>=0.4.0`)
-3. `ak1ra_lab.network 0.4.0` (depends on general `>=0.4.0`)
+See the [v0.2.0 release notes](CHANGELOG.rst) for changes to platform
+support and migration guidance for existing acme-dns registries.
 
 ## Communication
 

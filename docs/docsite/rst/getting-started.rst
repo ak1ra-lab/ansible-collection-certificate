@@ -13,7 +13,7 @@ Create a ``requirements.yml`` in the consuming repository:
    ---
    collections:
      - name: ak1ra_lab.certificate
-       version: ">=0.1.0"
+       version: ">=0.2.0"
 
 Install into the project-local collections path:
 
@@ -21,8 +21,7 @@ Install into the project-local collections path:
 
    ansible-galaxy collection install -r requirements.yml -p ./.ansible/collections
 
-``0.1.0`` is the first Galaxy release. Galaxy resolves
-``ak1ra_lab.general >= 0.4.0``, ``community.general``, and
+Galaxy resolves ``ak1ra_lab.general >= 0.4.0``, ``community.general``, and
 ``kubernetes.core`` from ``galaxy.yml`` automatically.
 
 For local development, ``just ansible-collection-install`` installs this
@@ -55,13 +54,17 @@ canonical variable reference, and :doc:`collection_index` renders them as the
 generated role reference. Role READMEs keep purpose, deployed artifacts, and
 examples; they do not duplicate the variable tables.
 
-Release order
--------------
+Upgrading from 0.1.x
+--------------------
 
-The ``ak1ra_lab`` collections are released in dependency order:
-``ak1ra_lab.general 0.4.0``, ``ak1ra_lab.certificate 0.1.0``, then
-``ak1ra_lab.network 0.4.0``. Certificate depends on general ``>=0.4.0``; it
-does not depend on network.
+- The roles declare support for Debian 12 and 13. This release removes Ubuntu
+  22.04 and 24.04 from the supported platform metadata.
+- ``acme_dns_register`` writes ``acme_dns_credentials.yml`` on the controller.
+  The registration and Certbot roles can reuse accounts from the previous
+  ``acme_dns_credentials.yaml``. Update external consumers to read ``.yml``
+  after the registration role has written it.
+
+See :doc:`changelog` for the full release notes.
 
 Next steps
 ----------

@@ -31,9 +31,8 @@ account.
    `<credentials_dir>/acme_dns_credentials.yml` (falling back to an existing
    `acme_dns_credentials.yaml` from an earlier version); registers missing
    domains with `POST /register`. When both files exist, the `.yml` registry
-   wins. The `.yaml` name is only a migration fallback for registries written
-   by `ak1ra_lab.general` 0.3.x; once a run has written
-   `.yml`, the old file is no longer read and can be removed manually.
+   wins. Once a run has written `.yml`, update any external automation that
+   reads `.yaml` before removing the old file.
 3. Persists the complete registry to
    `<credentials_dir>/acme_dns_credentials.yml` (mode `0600`):
 
