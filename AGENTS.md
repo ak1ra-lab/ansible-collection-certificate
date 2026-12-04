@@ -55,7 +55,8 @@ hand.
 
 - Use **uv** and **just**; never `pip` or `poetry`. `just sync` installs the
   `dev` group.
-- Python: **ruff** and **mypy** via `just lint` and `just typecheck`.
+- Python: **ruff** and **mypy** via `just fmt` (fix), `just lint` (check), and
+  `just typecheck`.
   `ansible-test sanity` remains the authoritative gate.
 - Ansible: `just ansible-lint` (production profile) and **tox-ansible**
   (`just tox <env>`, `just unit-test`).
@@ -65,7 +66,7 @@ hand.
 - Docs and changelog: `just docs-lint`, `just docs-build`, and
   `just changelog-lint`, using antsibull-docs/antsibull-changelog.
   `CHANGELOG.rst` is generated and must not be edited by hand.
-- `just ansible-collection-install` installs the collection, its Galaxy
+- `just collections-install` installs the collection, its Galaxy
   dependencies, and `tests/requirements.yml` for lint, mypy, and docs; Molecule
   installs its own copy. Use `just collections-install-local` only for local
   co-development against an unpublished general checkout. Build the artifact

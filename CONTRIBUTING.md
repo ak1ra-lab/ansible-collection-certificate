@@ -7,10 +7,10 @@ and `go` on the controller for the `acme_dns` role's `go_build` dependency.
 
 ```shell
 just sync
-just ansible-collection-install
+just collections-install
 ```
 
-`just ansible-collection-install` installs the collection, its Galaxy
+`just collections-install` installs the collection, its Galaxy
 dependencies including `ak1ra_lab.general`, and the shared test-only
 collections into `.ansible/collections` so lint, mypy, and docs resolve them.
 
@@ -33,9 +33,8 @@ parent paths.
 ## Checks
 
 ```shell
-uv run ruff check --fix .
-uv run ruff format .
-uv run mypy tests/
+just fmt
+just typecheck
 uv run ansible-lint
 uv run tox list --ansible
 uv run tox -e sanity-py3.13-2.21 --ansible
@@ -85,7 +84,7 @@ The managed nodes are the Debian 12/13 systemd images from
 
 ```shell
 just sync
-just ansible-collection-install   # lint/mypy/docs; Molecule uses its own copy
+just collections-install          # lint/mypy/docs; Molecule uses its own copy
 just molecule-test                # every scenario
 just molecule-test-one certbot_pypi
 just molecule-syntax

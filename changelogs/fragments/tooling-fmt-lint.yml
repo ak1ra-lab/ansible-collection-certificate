@@ -1,0 +1,7 @@
+---
+minor_changes:
+  - Renamed the ``just ansible-collection-install`` recipe to
+    ``just collections-install`` to match the playbook project.
+  - The ``just collections-install-local`` recipe now installs the released
+    collection set before overlaying the local sibling ``ak1ra_lab.general``
+    checkout.

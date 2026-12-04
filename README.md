@@ -1,5 +1,9 @@
 # ak1ra_lab.certificate
 
+[![CI](https://img.shields.io/github/actions/workflow/status/ak1ra-lab/ansible-collection-certificate/.github%2Fworkflows%2Fci.yml?branch=master)](https://github.com/ak1ra-lab/ansible-collection-certificate/actions/workflows/ci.yml)
+[![Ansible Galaxy](https://img.shields.io/badge/galaxy-ak1ra__lab.certificate-1f6feb)](https://galaxy.ansible.com/ui/repo/published/ak1ra_lab/certificate/)
+[![Docs](https://img.shields.io/badge/docs-online-0a7ea4)](https://ak1ra-lab.github.io/ansible-collection-certificate/)
+
 Ansible collection for TLS certificate lifecycle management: acme-dns, certbot,
 cert-manager, and certspotter. It is consumed alongside
 [`ak1ra_lab.general`](https://github.com/ak1ra-lab/ansible-collection-general),
@@ -115,6 +119,9 @@ just changelog-lint
 just docs-lint
 just docs-build
 ```
+
+`just fmt` applies ruff fixes and formatting; `just lint` is the read-only
+check used by `just all`.
 
 `ansible-test sanity` runs through tox-ansible for ansible-core
 2.19/2.20/2.21 plus the weekly devel/milestone environments. Tox-ansible

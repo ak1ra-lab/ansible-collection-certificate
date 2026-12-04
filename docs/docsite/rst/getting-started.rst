@@ -24,7 +24,7 @@ Install into the project-local collections path:
 Galaxy resolves ``ak1ra_lab.general >= 0.4.0``, ``community.general``, and
 ``kubernetes.core`` from ``galaxy.yml`` automatically.
 
-For local development, ``just ansible-collection-install`` installs this
+For local development, ``just collections-install`` installs this
 collection, its Galaxy dependencies, and the shared test-only collections into
 ``.ansible/collections`` for lint, mypy, and docs. When developing against an
 unpublished sibling general checkout, run ``just collections-install-local``

@@ -13,7 +13,8 @@ Common commands
 .. code-block:: shell
 
    uv sync --group dev
-   just lint          # ruff
+   just fmt           # ruff check --fix + ruff format
+   just lint          # read-only ruff check + format check
    just typecheck     # mypy
    just unit-test     # tox-ansible unit environment
    just ansible-lint
@@ -21,7 +22,7 @@ Common commands
    just docs-lint     # antsibull-docs lint-collection-docs
    just docs-build    # regenerate reference pages and build Sphinx
 
-``just ansible-collection-install`` installs the collection, its Galaxy
+``just collections-install`` installs the collection, its Galaxy
 dependencies, and the shared test-only collections into the project-local
 collections path before lint, mypy, or docs. Molecule installs the collection
 under test and its test requirements itself.
