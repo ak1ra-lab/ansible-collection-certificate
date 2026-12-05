@@ -50,7 +50,10 @@ Use that repository for inventories and site playbooks that apply these roles.
 
 `ak1ra_lab.certificate` depends on `ak1ra_lab.general` for `go_build`,
 `pyproject_install`, and `github_releases_info`. Galaxy resolves that
-dependency automatically.
+dependency automatically. The execution-environment metadata is in
+[`meta/execution-environment.yml`](meta/execution-environment.yml), its galaxy
+list is [`requirements.yml`](requirements.yml), and the controller Python
+requirements are in [`requirements.txt`](requirements.txt).
 
 ## Install
 

@@ -66,14 +66,20 @@ hand.
 - Docs and changelog: `just docs-lint`, `just docs-build`, and
   `just changelog-lint`, using antsibull-docs/antsibull-changelog.
   `CHANGELOG.rst` is generated and must not be edited by hand.
-- `just collections-install` installs the collection, its Galaxy
-  dependencies, and `tests/requirements.yml` for lint, mypy, and docs; Molecule
-  installs its own copy. Use `just collections-install-local` only for local
-  co-development against an unpublished general checkout. Build the artifact
-  and run `galaxy-importer` before release.
-- Runtime collection dependencies belong in `galaxy.yml`. The root
-  `requirements.yml` is only the ansible-builder execution-environment list;
-  test-only collections live in `tests/requirements.yml`.
+- Runtime collection dependencies belong in `galaxy.yml`; installing the
+  working tree (`.`) resolves them. The root `requirements.yml` is only the
+  ansible-builder execution-environment list, and `tests/requirements.yml`
+  holds only the test-only collections.
+- `just collections-install` installs the released collection from Galaxy for
+  a consumer-style check. `just collections-install-local` installs the
+  working tree and `tests/requirements.yml`, then overlays a sibling
+  `../ansible-collection-general` checkout when it exists; mypy and the docs
+  recipes depend on it.
+- Local lint and Molecule use the working tree too: ansible-compat installs it
+  and its `galaxy.yml` dependencies, and Molecule's dependency action installs
+  `tests/requirements.yml`. Tox-ansible/ADE and CI resolve the published
+  general from Galaxy. Build the artifact and run `galaxy-importer` before
+  release.
 
 ## Workflow and safety
 

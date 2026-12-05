@@ -22,15 +22,13 @@ Common commands
    just docs-lint     # antsibull-docs lint-collection-docs
    just docs-build    # regenerate reference pages and build Sphinx
 
-``just collections-install`` installs the collection, its Galaxy
+``just collections-install-local`` installs the working tree, its Galaxy
 dependencies, and the shared test-only collections into the project-local
-collections path before lint, mypy, or docs. Molecule installs the collection
-under test and its test requirements itself.
-
-When the sibling ``ak1ra_lab.general`` checkout is not published yet, run
-``just collections-install-local`` to overlay it into ``.ansible/collections``
-for local lint, mypy, docs, and Molecule. tox-ansible and CI resolve the
-published general from Galaxy.
+collections path before lint, mypy, or docs, and overlays the sibling
+``ak1ra_lab.general`` checkout when it exists. Molecule installs the collection
+under test and its test requirements itself. ``just collections-install``
+installs the released collection from Galaxy for a consumer-style check.
+tox-ansible and CI resolve the published general from Galaxy.
 
 Documentation sources
 ---------------------

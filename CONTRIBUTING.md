@@ -7,24 +7,22 @@ and `go` on the controller for the `acme_dns` role's `go_build` dependency.
 
 ```shell
 just sync
-just collections-install
+just collections-install-local
 ```
 
-`just collections-install` installs the collection, its Galaxy
-dependencies including `ak1ra_lab.general`, and the shared test-only
-collections into `.ansible/collections` so lint, mypy, and docs resolve them.
-
-When the sibling `ak1ra_lab.general` checkout is not published yet, overlay it
-for local work with:
+`just collections-install-local` installs the working tree, its Galaxy
+dependencies, and the shared test-only collections into `.ansible/collections`
+so lint, mypy, and docs resolve them. It also overlays the sibling
+`ak1ra_lab.general` checkout when it exists; use `GENERAL_COLLECTION` to point
+at another path:
 
 ```shell
-just collections-install-local
-# or
 GENERAL_COLLECTION=/path/to/ansible-collection-general just collections-install-local
 ```
 
-The overlay is local-only. `ansible-lint`, mypy, docs, and Molecule use it;
-tox-ansible and CI resolve the published general from Galaxy.
+`just collections-install` installs the released collection from Galaxy for a
+consumer-style check. The local overlay is used by `ansible-lint`, mypy, docs,
+and Molecule; tox-ansible and CI resolve the published general from Galaxy.
 
 The repository's `ansible.cfg` pins `roles_path=./roles` and
 `collections_path=./.ansible/collections`; it does not read user-level or
@@ -84,19 +82,19 @@ The managed nodes are the Debian 12/13 systemd images from
 
 ```shell
 just sync
-just collections-install          # lint/mypy/docs; Molecule uses its own copy
+just collections-install-local    # lint/mypy/docs; Molecule uses its own copy
 just molecule-test                # every scenario
 just molecule-test-one certbot_pypi
 just molecule-syntax
 just molecule-list
 ```
 
-Molecule's dependency action installs `tests/requirements.yml`;
-ansible-compat's prerun installs the collection under test and its `galaxy.yml`
-dependencies. When developing against an unpublished general checkout, run
-`just collections-install-local` first; the `just molecule-*` recipes keep
-Ansible data under the repository's `.ansible/` directory. CI resolves general
-from Galaxy.
+Molecule's dependency action installs the test-only
+`tests/requirements.yml`; ansible-compat's prerun installs the collection under
+test and its `galaxy.yml` dependencies. The `just molecule-*` recipes run
+`just collections-install-local` first, so they use the sibling general
+checkout when it exists and keep Ansible data under the repository's
+`.ansible/` directory. CI resolves general from Galaxy.
 
 Podman is required. Rootless Podman works for the certificate scenarios; CI
 uses rootful Podman for a uniform systemd container runtime. A Docker daemon
