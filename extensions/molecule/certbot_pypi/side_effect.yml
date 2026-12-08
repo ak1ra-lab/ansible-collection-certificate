@@ -1,0 +1,148 @@
+---
+# certbot_pypi scenario - exercise the deployed certbot-notify.py helper with
+# the real PyPI-installed Apprise CLI against a local JSON webhook receiver.
+
+- name: "Exercise certbot Apprise notifications"
+  hosts: all
+  gather_facts: false
+  become: true
+  vars:
+    _certbot_notify_test_dir: /tmp/molecule-ak1ra-certificate-certbot-notify
+    _certbot_notify_log: /tmp/molecule-ak1ra-certificate-certbot-notify/received.jsonl
+  tasks:
+    - name: "Create temporary webhook fixture directory"
+      ansible.builtin.file:
+        path: '{{ _certbot_notify_test_dir }}'
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: "Run the deploy hook and failure helper against a local receiver"
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/env
+          - python3
+          - -c
+          - |
+            import json
+            import os
+            import subprocess
+            import threading
+            from http.server import BaseHTTPRequestHandler, HTTPServer
+            from pathlib import Path
+
+            received = []
+
+            class Handler(BaseHTTPRequestHandler):
+                def do_POST(self):
+                    length = int(self.headers.get("Content-Length", "0"))
+                    body = self.rfile.read(length).decode("utf-8", errors="replace")
+                    received.append({"path": self.path, "body": json.loads(body)})
+                    self.send_response(200)
+                    self.end_headers()
+
+                def log_message(self, *args):
+                    pass
+
+            server = HTTPServer(("127.0.0.1", 18089), Handler)
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+
+            try:
+                log_dir = Path("{{ _certbot_notify_test_dir }}/logs")
+                log_dir.mkdir(parents=True, exist_ok=True)
+                (log_dir / "letsencrypt.log").write_text("ACME challenge timed out\n", encoding="utf-8")
+
+                env_renewed = os.environ.copy()
+                env_renewed["RENEWED_LINEAGE"] = "/etc/letsencrypt/live/molecule.example.invalid"
+                env_renewed["RENEWED_DOMAINS"] = "molecule.example.invalid"
+                deploy_hook = ["/etc/letsencrypt/renewal-hooks/deploy/certbot-deploy-hooks.sh"]
+                subprocess.run(deploy_hook, env=env_renewed, check=True)
+                env_renewed["MOLECULE_CERTBOT_DEPLOY_HOOK_STATUS"] = "1"
+                result = subprocess.run(deploy_hook, env=env_renewed, check=False)
+                if result.returncode != 1:
+                    raise RuntimeError(f"Expected deploy hook failure, got status {result.returncode}")
+
+                env_skip = os.environ.copy()
+                env_skip["SERVICE_RESULT"] = "success"
+                subprocess.run(
+                    [
+                        "/usr/bin/python3",
+                        "/etc/letsencrypt/lib/certbot-notify.py",
+                        "--apprise",
+                        "/var/lib/apprise/venv/bin/apprise",
+                        "--event",
+                        "failure",
+                        "--config",
+                        "/etc/letsencrypt/credentials/apprise.yml",
+                        "--log-dir",
+                        str(log_dir),
+                    ],
+                    env=env_skip,
+                    check=True,
+                )
+
+                env_fail = os.environ.copy()
+                env_fail["SERVICE_RESULT"] = "exit-code"
+                env_fail["EXIT_STATUS"] = "1"
+                subprocess.run(
+                    [
+                        "/usr/bin/python3",
+                        "/etc/letsencrypt/lib/certbot-notify.py",
+                        "--apprise",
+                        "/var/lib/apprise/venv/bin/apprise",
+                        "--event",
+                        "failure",
+                        "--config",
+                        "/etc/letsencrypt/credentials/apprise.yml",
+                        "--host-label",
+                        "molecule-certbot-pypi",
+                        "--title-prefix",
+                        "[TLS]",
+                        "--log-dir",
+                        str(log_dir),
+                    ],
+                    env=env_fail,
+                    check=True,
+                )
+            finally:
+                server.shutdown()
+
+            Path("{{ _certbot_notify_log }}").write_text(
+                "\n".join(json.dumps(item) for item in received) + "\n",
+                encoding="utf-8",
+            )
+      changed_when: false
+
+    - name: "Read received webhook payloads"
+      ansible.builtin.slurp:
+        src: '{{ _certbot_notify_log }}'
+      register: _certbot_notify_received
+
+    - name: "Assert renewed and failure notifications were delivered via Apprise CLI"
+      ansible.builtin.assert:
+        that:
+          - _payloads | length == 3
+          - _payloads[0].path == '/certbot'
+          - _payloads[0].body.type == 'success'
+          - "'[TLS] Certbot: Renewed molecule.example.invalid' in _payloads[0].body.title"
+          - "'molecule.example.invalid' in _payloads[0].body.message"
+          - _payloads[1].path == '/certbot'
+          - _payloads[1].body.type == 'warning'
+          - "'deploy hook failed' in _payloads[1].body.title"
+          - _payloads[2].path == '/certbot'
+          - _payloads[2].body.type == 'failure'
+          - "'[TLS] Certbot: Renewal failed on molecule-certbot-pypi' in _payloads[2].body.title"
+          - "'ACME challenge timed out' in _payloads[2].body.message"
+        fail_msg: "unexpected Apprise webhook payloads: {{ _payloads }}"
+        quiet: true
+      vars:
+        _payloads: >-
+          {{ (_certbot_notify_received.content | ansible.builtin.b64decode).splitlines()
+             | map('ansible.builtin.from_json') | list }}
+
+    - name: "Remove temporary webhook fixture directory"
+      ansible.builtin.file:
+        path: '{{ _certbot_notify_test_dir }}'
+        state: absent

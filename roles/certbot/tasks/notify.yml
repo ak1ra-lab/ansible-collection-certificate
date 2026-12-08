@@ -1,0 +1,98 @@
+---
+- name: "notify | Check the Apprise CLI executable"
+  when: certbot_notify_enabled | ansible.builtin.bool
+  ansible.builtin.stat:
+    path: '{{ certbot_notify_apprise_bin }}'
+    follow: true
+    get_checksum: false
+    get_mime: false
+  register: _certbot_notify_apprise_cli
+
+- name: "notify | Validate the Apprise CLI executable"
+  when: certbot_notify_enabled | ansible.builtin.bool
+  ansible.builtin.assert:
+    that:
+      - _certbot_notify_apprise_cli.stat.isreg | default(false)
+      - _certbot_notify_apprise_cli.stat.executable | default(false)
+    fail_msg: >-
+      Install a compatible Apprise CLI on the target and set certbot_notify_apprise_bin to its
+      executable path (currently {{ certbot_notify_apprise_bin }}).
+    quiet: true
+
+- name: "notify | Render managed Apprise configuration"
+  when:
+    - certbot_notify_enabled | ansible.builtin.bool
+    - certbot_notify_apprise_urls | length > 0
+  no_log: true
+  ansible.builtin.template:
+    src: apprise.yml.j2
+    dest: '{{ certbot_notify_apprise_config }}'
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: "notify | Check external Apprise configuration file"
+  when:
+    - certbot_notify_enabled | ansible.builtin.bool
+    - certbot_notify_apprise_urls | length == 0
+  ansible.builtin.stat:
+    path: '{{ certbot_notify_apprise_config }}'
+  register: _certbot_notify_external_config
+
+- name: "notify | Assert external Apprise configuration file exists"
+  when:
+    - certbot_notify_enabled | ansible.builtin.bool
+    - certbot_notify_apprise_urls | length == 0
+  ansible.builtin.assert:
+    that:
+      - _certbot_notify_external_config.stat.exists | default(false)
+      - _certbot_notify_external_config.stat.isreg | default(false)
+    fail_msg: >-
+      certbot_notify_enabled is true with no certbot_notify_apprise_urls, so
+      certbot_notify_apprise_config ({{ certbot_notify_apprise_config }}) must
+      already exist as a readable file.
+    quiet: true
+
+- name: "notify | Ensure the certbot lib directory exists"
+  when: certbot_notify_enabled | ansible.builtin.bool
+  ansible.builtin.file:
+    path: '{{ _certbot_lib_dir }}'
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: "notify | Deploy the certbot notification helper"
+  when: certbot_notify_enabled | ansible.builtin.bool
+  ansible.builtin.copy:
+    src: certbot-notify.py
+    dest: '{{ _certbot_notify_script }}'
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: "notify | Remove the certbot notification helper when disabled"
+  when: not (certbot_notify_enabled | ansible.builtin.bool)
+  ansible.builtin.file:
+    path: '{{ _certbot_notify_script }}'
+    state: absent
+
+- name: "notify | Check for role-managed Apprise configuration when disabled"
+  when: not (certbot_notify_enabled | ansible.builtin.bool)
+  no_log: true
+  ansible.builtin.slurp:
+    src: '{{ certbot_notify_apprise_config }}'
+  register: _certbot_notify_existing_config
+  failed_when: false
+
+- name: "notify | Remove role-managed Apprise configuration when disabled"
+  when:
+    - not (certbot_notify_enabled | ansible.builtin.bool)
+    - _certbot_notify_existing_config.content is defined
+    - >-
+      'Managed by ak1ra_lab.certificate.certbot'
+      in (_certbot_notify_existing_config.content | ansible.builtin.b64decode)
+  no_log: true
+  ansible.builtin.file:
+    path: '{{ certbot_notify_apprise_config }}'
+    state: absent

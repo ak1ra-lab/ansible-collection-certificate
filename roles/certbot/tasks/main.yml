@@ -8,6 +8,9 @@
 - name: configure DNS credentials
   ansible.builtin.import_tasks: dns_credentials.yml
 
+- name: configure Apprise notifications
+  ansible.builtin.import_tasks: notify.yml
+
 - name: configure renewal hooks and log rotation
   ansible.builtin.import_tasks: renewal.yml
 

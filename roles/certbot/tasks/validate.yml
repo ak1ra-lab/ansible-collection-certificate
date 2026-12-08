@@ -291,3 +291,43 @@
       separators or '..'; set `name` explicitly when two certificates share
       their first domain.
     quiet: true
+
+- name: "validate | Assert certbot notification settings are valid"
+  when: certbot_notify_enabled | ansible.builtin.bool
+  no_log: true
+  ansible.builtin.assert:
+    that:
+      - certbot_notify_events is sequence
+      - certbot_notify_events is not string
+      - certbot_notify_events | length > 0
+      - certbot_notify_events | select('string') | list | length == certbot_notify_events | length
+      - (certbot_notify_events | ansible.builtin.difference(['renewed', 'failure']) | length) == 0
+      - certbot_notify_host_label is string
+      - certbot_notify_host_label is not ansible.builtin.search('[\r\n]')
+      - certbot_notify_title_prefix is string
+      - certbot_notify_title_prefix is not ansible.builtin.search('[\r\n]')
+      - certbot_notify_timeout | int > 0
+      - certbot_notify_apprise_bin is ansible.builtin.match('^/[^\r\n]+\Z')
+      - certbot_notify_apprise_config is string
+      - certbot_notify_apprise_config is ansible.builtin.match('^/[^\r\n]+\Z')
+      - certbot_notify_apprise_urls is sequence
+      - certbot_notify_apprise_urls is not string
+      - certbot_notify_apprise_urls | select('string') | list | length == certbot_notify_apprise_urls | length
+      - >-
+        certbot_notify_apprise_urls
+        | map('trim')
+        | select('ansible.builtin.match', '^[^\r\n]+$')
+        | list | length == certbot_notify_apprise_urls | length
+      - certbot_notify_apprise_tags is sequence
+      - certbot_notify_apprise_tags is not string
+      - certbot_notify_apprise_tags | select('string') | list | length == certbot_notify_apprise_tags | length
+      - >-
+        certbot_notify_apprise_tags
+        | map('trim')
+        | select('ansible.builtin.match', '^\S+$')
+        | list | length == certbot_notify_apprise_tags | length
+      - certbot_notify_apprise_input_format in ['markdown', 'text']
+    fail_msg: >-
+      Check the notification options and set certbot_notify_apprise_bin to the absolute path
+      of an installed Apprise CLI.
+    quiet: true

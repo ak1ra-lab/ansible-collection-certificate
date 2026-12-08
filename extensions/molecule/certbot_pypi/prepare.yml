@@ -3,3 +3,16 @@
 
 - name: run the shared container preparation
   ansible.builtin.import_playbook: ../shared/prepare.yml
+
+- name: "Install the external Apprise CLI fixture"
+  hosts: all
+  gather_facts: true
+  become: true
+  tasks:
+    - name: "Install Apprise from PyPI"
+      ansible.builtin.include_role:
+        name: ak1ra_lab.general.pyproject_install
+      vars:
+        pyproject_install_source: pypi
+        pyproject_install_package_name: "apprise>=2,<3"
+        pyproject_install_venv_dir: /var/lib/apprise/venv

@@ -1,3 +1,4 @@
+roles/certbot/files/certbot-notify.py shebang
 roles/certbot/templates/acmedns-auth.py.j2 shebang
 roles/certspotter/files/hook-dingtalk.py shebang
 roles/certspotter/files/hook-telegram.py shebang

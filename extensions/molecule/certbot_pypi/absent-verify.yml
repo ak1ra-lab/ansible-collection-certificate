@@ -12,6 +12,7 @@
         path: "{{ item }}"
       register: _certbot_absent_paths
       loop:
+        - /var/lib/apprise
         - /var/lib/certbot
         - /etc/letsencrypt
         - /var/log/letsencrypt

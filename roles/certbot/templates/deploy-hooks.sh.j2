@@ -24,4 +24,22 @@ if [ "${RENEWED_LINEAGE:-}" = {{ ('%s/live/%s' | format(_certbot_config_dir, cer
 {% endfor %}
 fi
 {% endfor %}
+{% if _certbot_notify_renewed_enabled | ansible.builtin.bool %}
+/usr/bin/python3 {{ _certbot_notify_script | ansible.builtin.quote }} \
+  --apprise {{ certbot_notify_apprise_bin | ansible.builtin.quote }} \
+  --event renewed \
+  --config {{ certbot_notify_apprise_config | ansible.builtin.quote }} \
+{% for tag in certbot_notify_apprise_tags %}
+  {{ ('--tag=' ~ (tag | trim)) | ansible.builtin.quote }} \
+{% endfor %}
+  --input-format {{ certbot_notify_apprise_input_format | ansible.builtin.quote }} \
+  --timeout {{ certbot_notify_timeout | int }} \
+{% if certbot_notify_host_label | trim | length > 0 %}
+  {{ ('--host-label=' ~ (certbot_notify_host_label | trim)) | ansible.builtin.quote }} \
+{% endif %}
+{% if certbot_notify_title_prefix | trim | length > 0 %}
+  {{ ('--title-prefix=' ~ (certbot_notify_title_prefix | trim)) | ansible.builtin.quote }} \
+{% endif %}
+  --hook-failed "$_certbot_hook_failed" || true
+{% endif %}
 exit "$_certbot_hook_failed"

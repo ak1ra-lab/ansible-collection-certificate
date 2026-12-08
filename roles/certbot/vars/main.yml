@@ -60,14 +60,23 @@ _certbot_acme_server_effective: >-
             else _certbot_acme_server_presets[certbot_acme_ca] | default('', true)) -}}
 
 _certbot_config_dir: "{{ certbot_config_dir | ansible.builtin.regex_replace('/+$', '') }}"
+_certbot_lib_dir: "{{ _certbot_config_dir }}/lib"
 _certbot_default_deploy_hook: "{{ _certbot_config_dir }}/renewal-hooks/deploy/certbot-deploy-hooks.sh"
 _certbot_acmedns_auth_hook: "{{ _certbot_config_dir }}/acmedns/acmedns-auth.py"
+_certbot_notify_script: "{{ _certbot_lib_dir }}/certbot-notify.py"
+_certbot_notify_renewed_enabled: >-
+  {{- certbot_notify_enabled | ansible.builtin.bool
+      and 'renewed' in certbot_notify_events -}}
+_certbot_notify_failure_enabled: >-
+  {{- certbot_notify_enabled | ansible.builtin.bool
+      and 'failure' in certbot_notify_events -}}
 
-# True when either the global or at least one per-certificate hook is set.
+# True when global hooks, any per-certificate hook, or renewal notification is enabled.
 _certbot_deploy_hooks_used: >-
   {{- certbot_deploy_hooks | length > 0
       or (certbot_certificates | selectattr('deploy_hooks', 'defined')
-          | selectattr('deploy_hooks', 'ansible.builtin.truthy') | list | length > 0) -}}
+          | selectattr('deploy_hooks', 'ansible.builtin.truthy') | list | length > 0)
+      or (_certbot_notify_renewed_enabled | ansible.builtin.bool) -}}
 
 _certbot_cli_ini_effective: >-
   {{- certbot_cli_ini_extra

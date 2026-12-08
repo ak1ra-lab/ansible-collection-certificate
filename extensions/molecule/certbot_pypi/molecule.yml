@@ -4,5 +4,25 @@
 # cli.ini, logrotate configuration and systemd units.  No certificate is
 # requested: issuance is covered by certbot_apt against Pebble.
 #
-# The scenario inherits the shared test sequence from
-# extensions/molecule/config.yml.
+# The scenario inherits the shared container setup from
+# extensions/molecule/config.yml and adds side_effect to exercise the
+# rendered Apprise notification helper against a local webhook receiver.
+
+ansible:
+  playbooks:
+    side_effect: side_effect.yml
+
+scenario:
+  test_sequence:
+    - dependency
+    - destroy
+    - syntax
+    - create
+    - prepare
+    - converge
+    - idempotence
+    - side_effect
+    - verify
+    - cleanup
+    - verify absent-verify.yml
+    - destroy

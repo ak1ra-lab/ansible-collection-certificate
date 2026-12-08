@@ -95,9 +95,15 @@
         that:
           - _certbot_verify_hook.stat.exists
           - _certbot_verify_hook.stat.executable
-          - "'systemctl reload nginx' in (_certbot_verify_hook_content.content | ansible.builtin.b64decode)"
+          - "'MOLECULE_CERTBOT_DEPLOY_HOOK_STATUS' in _hook_text"
+          - "'/var/lib/apprise/venv/bin/apprise' in _hook_text"
+          - "'/etc/letsencrypt/lib/certbot-notify.py' in _hook_text"
+          - "'--event renewed' in _hook_text"
+          - "'/etc/letsencrypt/credentials/apprise.yml' in _hook_text"
         fail_msg: "the deploy renewal hook was not rendered"
         quiet: true
+      vars:
+        _hook_text: '{{ _certbot_verify_hook_content.content | ansible.builtin.b64decode }}'
 
     - name: read the managed service unit
       ansible.builtin.slurp:
@@ -107,11 +113,61 @@
     - name: assert the managed unit uses the virtualenv certbot
       ansible.builtin.assert:
         that:
-          - "'Managed by ak1ra_lab.certificate.certbot' in (_certbot_verify_unit.content | ansible.builtin.b64decode)"
-          - "'/var/lib/certbot/venv/bin/certbot' in (_certbot_verify_unit.content | ansible.builtin.b64decode)"
-          - "'renew --no-random-sleep-on-renew' in (_certbot_verify_unit.content | ansible.builtin.b64decode)"
-        fail_msg: "certbot.service does not use the virtualenv binary"
+          - "'Managed by ak1ra_lab.certificate.certbot' in _unit_text"
+          - "'/var/lib/certbot/venv/bin/certbot' in _unit_text"
+          - "'renew --no-random-sleep-on-renew' in _unit_text"
+          - "'ExecStopPost=-' in _unit_text"
+          - "'/var/lib/apprise/venv/bin/apprise' in _unit_text"
+          - "'/etc/letsencrypt/lib/certbot-notify.py' in _unit_text"
+          - "'--event failure' in _unit_text"
+        fail_msg: "certbot.service does not use the virtualenv binary or failure notification hook"
         quiet: true
+      vars:
+        _unit_text: '{{ _certbot_verify_unit.content | ansible.builtin.b64decode }}'
+
+    - name: collect Apprise executable and notification artifacts
+      ansible.builtin.stat:
+        path: '{{ _apprise_path }}'
+      register: _certbot_verify_apprise_paths
+      loop:
+        - /var/lib/apprise/venv/bin/apprise
+        - /etc/letsencrypt/lib/certbot-notify.py
+        - /etc/letsencrypt/credentials/apprise.yml
+      loop_control:
+        loop_var: _apprise_path
+
+    - name: assert Apprise binary, helper script, and config permissions
+      ansible.builtin.assert:
+        that:
+          - _certbot_verify_apprise_paths.results[0].stat.exists
+          - _certbot_verify_apprise_paths.results[0].stat.executable
+          - _certbot_verify_apprise_paths.results[1].stat.exists
+          - _certbot_verify_apprise_paths.results[1].stat.executable
+          - _certbot_verify_apprise_paths.results[1].stat.mode == '0755'
+          - _certbot_verify_apprise_paths.results[2].stat.exists
+          - _certbot_verify_apprise_paths.results[2].stat.mode == '0600'
+          - _certbot_verify_apprise_paths.results[2].stat.pw_name == 'root'
+          - _certbot_verify_apprise_paths.results[2].stat.gr_name == 'root'
+        fail_msg: "Apprise notification artifacts or permissions did not match expectations"
+        quiet: true
+
+    - name: read the rendered Apprise configuration
+      no_log: true
+      ansible.builtin.slurp:
+        src: /etc/letsencrypt/credentials/apprise.yml
+      register: _certbot_verify_apprise_config
+
+    - name: assert the Apprise configuration contains the configured URL
+      no_log: true
+      ansible.builtin.assert:
+        that:
+          - "'Managed by ak1ra_lab.certificate.certbot' in _apprise_config_text"
+          - "'version: 1' in _apprise_config_text"
+          - "'json://127.0.0.1:18089/certbot' in _apprise_config_text"
+        fail_msg: "unexpected certbot Apprise configuration content"
+        quiet: true
+      vars:
+        _apprise_config_text: '{{ _certbot_verify_apprise_config.content | ansible.builtin.b64decode }}'
 
     - name: collect the managed cli.ini and logrotate files
       ansible.builtin.stat:

@@ -207,3 +207,30 @@ certbot_manage_cli_ini: "{{ certbot_install_source == 'pypi' }}"
 certbot_manage_logrotate: "{{ certbot_install_source == 'pypi' }}"
 # Extra cli.ini options, e.g. {no-verify-ssl: true} for a private ACME CA.
 certbot_cli_ini_extra: {}
+
+# ── notifications (Apprise) ──────────────────────────────────────────────────
+
+# Send renewal and renewal-failure alerts through the Apprise CLI.
+certbot_notify_enabled: false
+# Events that trigger notifications: "renewed" (via renewal-hooks/deploy) and
+# "failure" (via certbot.service ExecStopPost when SERVICE_RESULT != success).
+certbot_notify_events:
+  - renewed
+  - failure
+# Optional label included in notification headers. Empty uses the runtime hostname.
+certbot_notify_host_label: ""
+# Wall-clock timeout in seconds for each notification send.
+certbot_notify_timeout: 30
+# Optional prefix prepended to notification titles (for example "[TLS]").
+certbot_notify_title_prefix: ""
+
+# Absolute path to an Apprise CLI installed by the caller.
+certbot_notify_apprise_bin: /var/lib/apprise/venv/bin/apprise
+
+# Apprise configuration rendered when URLs are provided, or an external file.
+certbot_notify_apprise_config: "{{ certbot_dns_credentials_dir }}/apprise.yml"
+certbot_notify_apprise_urls: []
+# Optional Apprise tag filters applied when sending notifications.
+certbot_notify_apprise_tags: []
+# Message body format passed to Apprise (markdown | text).
+certbot_notify_apprise_input_format: markdown

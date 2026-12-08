@@ -21,6 +21,7 @@
         state: absent
       loop:
         - /etc/letsencrypt
+        - /var/lib/apprise
         - /var/lib/certbot
         - /var/lib/letsencrypt
         - /var/log/letsencrypt

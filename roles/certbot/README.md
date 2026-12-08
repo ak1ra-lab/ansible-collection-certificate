@@ -248,6 +248,41 @@ Renewal notes:
 - Drift detection needs the `openssl` CLI; the role fails clearly when it is
   missing.
 
+## Notifications (Apprise)
+
+Set `certbot_notify_enabled: true` to send certificate renewal and
+renewal-failure notifications through [Apprise](https://github.com/caronc/apprise):
+
+```yaml
+certbot_notify_enabled: true
+certbot_notify_apprise_urls:
+  - "tgram://{{ vault_telegram_bot_token }}/-1001234567890:42/?preview=no"
+  - "dingtalk://{{ vault_dingtalk_secret }}@{{ vault_dingtalk_token }}/?format=markdown"
+```
+
+- **Apprise CLI**. Install Apprise 2.x on the target before enabling
+  notifications. The role invokes `/var/lib/apprise/venv/bin/apprise` by
+  default. Set `certbot_notify_apprise_bin` for another installation path.
+  The caller can provision the CLI with `ak1ra_lab.general.pyproject_install`.
+- **Configuration**. When `certbot_notify_apprise_urls` is non-empty, the role
+  renders `/etc/letsencrypt/credentials/apprise.yml` with `0600 root:root`
+  permissions. Leave the list empty and set `certbot_notify_apprise_config`
+  to supply an existing configuration, optionally filtered by
+  `certbot_notify_apprise_tags`. For a custom location, provision its parent
+  directory if it is outside the role-managed directories.
+- **Events**: `certbot_notify_events` defaults to `["renewed", "failure"]`.
+  `renewed` runs `/etc/letsencrypt/lib/certbot-notify.py` at the end of
+  `renewal-hooks/deploy/certbot-deploy-hooks.sh` (reporting lineage, domains,
+  expiry, and whether business deploy hooks succeeded or failed; a notification
+  error does not fail the deploy hook). `failure` runs via `ExecStopPost=-...`
+  in the role-managed `certbot.service` whenever `$SERVICE_RESULT != success`,
+  attaching the tail of `letsencrypt.log` (applies only when the role manages
+  `certbot.service`).
+- **Cleanup**: setting `certbot_notify_enabled: false` removes
+  `/etc/letsencrypt/lib/certbot-notify.py` and removes
+  `certbot_notify_apprise_config` only if it carries the role-managed marker.
+  The caller manages the Apprise installation lifecycle.
+
 ## Paths and composition
 
 `certbot_config_dir`, `certbot_work_dir`, `certbot_log_dir`, and the

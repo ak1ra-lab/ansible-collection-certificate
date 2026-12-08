@@ -273,3 +273,64 @@ argument_specs:
         type: dict
         default: {}
         required: false
+      certbot_notify_enabled:
+        description: Enable Apprise notifications for certificate renewals and systemd renewal failures.
+        type: bool
+        default: false
+        required: false
+      certbot_notify_events:
+        description: Certbot lifecycle events that trigger notifications (renewed and/or failure).
+        type: list
+        elements: str
+        default:
+          - renewed
+          - failure
+        required: false
+      certbot_notify_host_label:
+        description: Optional host or environment label included in notifications. Empty uses the runtime hostname.
+        type: str
+        default: ''
+        required: false
+      certbot_notify_timeout:
+        description: Timeout in seconds for each Apprise notification send.
+        type: int
+        default: 30
+        required: false
+      certbot_notify_title_prefix:
+        description: Optional prefix prepended to notification titles (for example a keyword tag).
+        type: str
+        default: ''
+        required: false
+      certbot_notify_apprise_bin:
+        description: Absolute path to an externally installed Apprise CLI executable.
+        type: str
+        default: /var/lib/apprise/venv/bin/apprise
+        required: false
+      certbot_notify_apprise_config:
+        description: Apprise configuration file passed to the CLI. Rendered by the role when
+          certbot_notify_apprise_urls is non-empty, or treated as an existing external config when empty.
+          For a custom location, provide its parent directory if the role does not already manage it.
+        type: str
+        default: '{{ certbot_dns_credentials_dir }}/apprise.yml'
+        required: false
+      certbot_notify_apprise_urls:
+        description: List of Apprise notification service URLs rendered into certbot_notify_apprise_config. Keep in Ansible Vault.
+        type: list
+        elements: str
+        default: []
+        required: false
+        no_log: true
+      certbot_notify_apprise_tags:
+        description: Optional list of Apprise tag filters applied when sending notifications.
+        type: list
+        elements: str
+        default: []
+        required: false
+      certbot_notify_apprise_input_format:
+        description: Message input format passed to the Apprise CLI.
+        type: str
+        choices:
+          - markdown
+          - text
+        default: markdown
+        required: false

@@ -1,3 +1,5 @@
+#jinja2: lstrip_blocks: True, trim_blocks: True
+{% macro sd_quote(value) %}"{{ value | string | replace('\\', '\\\\') | replace('"', '\\"') | replace('%', '%%') }}"{% endmacro %}
 # Managed by ak1ra_lab.certificate.certbot - do not edit.
 [Unit]
 Description=Certbot
@@ -8,4 +10,17 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 ExecStart={{ _certbot_bin }} {{ _certbot_base_args | join(' ') }} {{ certbot_renew_args | join(' ') }} renew --no-random-sleep-on-renew
+{% if _certbot_notify_failure_enabled | ansible.builtin.bool %}
+{% set notify_args = ['/usr/bin/python3', sd_quote(_certbot_notify_script), '--event', 'failure', '--apprise', sd_quote(certbot_notify_apprise_bin), '--config', sd_quote(certbot_notify_apprise_config), '--input-format', certbot_notify_apprise_input_format, '--timeout', (certbot_notify_timeout | int | string), '--log-dir', sd_quote(certbot_log_dir)] %}
+{% for tag in certbot_notify_apprise_tags %}
+{% set _ = notify_args.append(sd_quote('--tag=' ~ (tag | trim))) %}
+{% endfor %}
+{% if certbot_notify_host_label | trim | length > 0 %}
+{% set _ = notify_args.append(sd_quote('--host-label=' ~ (certbot_notify_host_label | trim))) %}
+{% endif %}
+{% if certbot_notify_title_prefix | trim | length > 0 %}
+{% set _ = notify_args.append(sd_quote('--title-prefix=' ~ (certbot_notify_title_prefix | trim))) %}
+{% endif %}
+ExecStopPost=-:{{ notify_args | join(' ') }}
+{% endif %}
 PrivateTmp=true

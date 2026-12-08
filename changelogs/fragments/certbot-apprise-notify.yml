@@ -1,0 +1,6 @@
+---
+minor_changes:
+  - >-
+    Add opt-in Apprise notifications for Certbot renewals and renewal failures.
+    The role uses an externally installed Apprise CLI with a role-managed or
+    caller-provided notification config.

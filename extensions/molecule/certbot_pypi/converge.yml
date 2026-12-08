@@ -12,7 +12,12 @@
     certbot_dns_credentials:
       dns_cloudflare_api_token: molecule-cloudflare-token
     certbot_deploy_hooks:
-      - systemctl reload nginx
+      - 'test "${MOLECULE_CERTBOT_DEPLOY_HOOK_STATUS:-0}" -eq 0'
+    certbot_notify_enabled: true
+    certbot_notify_host_label: molecule-certbot-pypi
+    certbot_notify_title_prefix: "[TLS]"
+    certbot_notify_apprise_urls:
+      - "json://127.0.0.1:18089/certbot"
   tasks:
     - name: include the certbot role
       ansible.builtin.include_role:
