@@ -21,6 +21,10 @@
       - discovered_cert
       - error
     certspotter_notify_host_label: molecule-certspotter
+    certspotter_notify_enabled: true
+    certspotter_notify_title_prefix: "[CT-ALERT]"
+    certspotter_notify_apprise_urls:
+      - "json://127.0.0.1:18088/certspotter"
     certspotter_hooks:
       - name: 10-telegram-ops
         type: telegram

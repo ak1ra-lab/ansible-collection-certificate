@@ -1,0 +1,151 @@
+---
+# certspotter scenario - exercise hooks.d/10-apprise as the unprivileged
+# certspotter user with an unwritable HOME against a local JSON webhook
+# receiver to verify 0640 config permissions and --storage-mode=memory.
+
+- name: "Exercise certspotter Apprise notification hook as certspotter user"
+  hosts: all
+  gather_facts: false
+  become: true
+  vars:
+    _certspotter_test_dir: /tmp/molecule-ak1ra-certificate-certspotter-notify
+    _certspotter_received_log: /tmp/molecule-ak1ra-certificate-certspotter-notify/received.jsonl
+  tasks:
+    - name: "Create temporary fixture directory readable by certspotter"
+      ansible.builtin.file:
+        path: '{{ _certspotter_test_dir }}'
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: "Invoke hooks.d/10-apprise as certspotter for discovered_cert and error events"
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/env
+          - python3
+          - -c
+          - |
+            import json
+            import os
+            import pwd
+            import subprocess
+            import threading
+            from http.server import BaseHTTPRequestHandler, HTTPServer
+            from pathlib import Path
+
+            received = []
+
+            class Handler(BaseHTTPRequestHandler):
+                def do_POST(self):
+                    length = int(self.headers.get("Content-Length", "0"))
+                    body = self.rfile.read(length).decode("utf-8", errors="replace")
+                    received.append({"path": self.path, "body": json.loads(body)})
+                    self.send_response(200)
+                    self.end_headers()
+
+                def log_message(self, *args):
+                    pass
+
+            pw = pwd.getpwnam("certspotter")
+
+            def drop_privs():
+                os.setgid(pw.pw_gid)
+                os.setuid(pw.pw_uid)
+
+            server = HTTPServer(("127.0.0.1", 18088), Handler)
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+
+            try:
+                fixture_dir = Path("{{ _certspotter_test_dir }}")
+                cert_json = fixture_dir / "cert.json"
+                cert_json.write_text(
+                    json.dumps(
+                        {
+                            "dns_names": ["app.example.invalid"],
+                            "issuer": {"friendly_name": "Molecule Test CA"},
+                            "not_before": "2026-11-01T00:00:00Z",
+                            "not_after": "2027-01-30T00:00:00Z",
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                err_txt = fixture_dir / "error.txt"
+                err_txt.write_text("ct log stalled\n", encoding="utf-8")
+
+                base_env = {
+                    "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                    "HOME": "/nonexistent",
+                    "CERTSPOTTER_NOTIFY_EVENTS": "discovered_cert,error",
+                    "CERTSPOTTER_NOTIFY_HOST_LABEL": "molecule-certspotter",
+                }
+
+                env_cert = dict(base_env)
+                env_cert.update(
+                    {
+                        "EVENT": "discovered_cert",
+                        "SUMMARY": "Certificate discovered for .example.invalid",
+                        "WATCH_ITEM": ".example.invalid",
+                        "CERT_SHA256": "deadbeef" * 8,
+                        "JSON_FILENAME": str(cert_json),
+                    }
+                )
+                subprocess.run(
+                    ["/etc/certspotter-molecule/hooks.d/10-apprise"],
+                    env=env_cert,
+                    preexec_fn=drop_privs,
+                    check=True,
+                )
+
+                env_err = dict(base_env)
+                env_err.update(
+                    {
+                        "EVENT": "error",
+                        "SUMMARY": "CT log monitoring error",
+                        "ERROR_FILENAME": str(err_txt),
+                    }
+                )
+                subprocess.run(
+                    ["/etc/certspotter-molecule/hooks.d/10-apprise"],
+                    env=env_err,
+                    preexec_fn=drop_privs,
+                    check=True,
+                )
+            finally:
+                server.shutdown()
+
+            Path("{{ _certspotter_received_log }}").write_text(
+                "\n".join(json.dumps(item) for item in received) + "\n",
+                encoding="utf-8",
+            )
+      changed_when: false
+
+    - name: "Read received certspotter webhook payloads"
+      ansible.builtin.slurp:
+        src: '{{ _certspotter_received_log }}'
+      register: _certspotter_received
+
+    - name: "Assert discovered_cert and error notifications were delivered via Apprise CLI"
+      ansible.builtin.assert:
+        that:
+          - _payloads | length == 2
+          - _payloads[0].path == '/certspotter'
+          - _payloads[0].body.type == 'warning'
+          - "'[CT-ALERT] Certificate discovered for .example.invalid' in _payloads[0].body.title"
+          - "'app.example.invalid' in _payloads[0].body.message"
+          - _payloads[1].path == '/certspotter'
+          - _payloads[1].body.type == 'failure'
+          - "'[CT-ALERT] CT log monitoring error' in _payloads[1].body.title"
+          - "'ct log stalled' in _payloads[1].body.message"
+        fail_msg: "unexpected certspotter Apprise webhook payloads: {{ _payloads }}"
+        quiet: true
+      vars:
+        _payloads: >-
+          {{ (_certspotter_received.content | ansible.builtin.b64decode).splitlines()
+             | map('ansible.builtin.from_json') | list }}
+
+    - name: "Remove temporary fixture directory"
+      ansible.builtin.file:
+        path: '{{ _certspotter_test_dir }}'
+        state: absent

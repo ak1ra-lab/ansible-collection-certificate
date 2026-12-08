@@ -167,6 +167,41 @@
       contain newlines.
     quiet: true
 
+- name: "validate | Assert certspotter Apprise notification settings are valid"
+  when:
+    - certspotter_state != 'absent'
+    - certspotter_notify_enabled | ansible.builtin.bool
+  no_log: true
+  ansible.builtin.assert:
+    that:
+      - certspotter_notify_apprise_timeout | int > 0
+      - certspotter_notify_title_prefix is string
+      - certspotter_notify_title_prefix is not ansible.builtin.search('[\r\n]')
+      - certspotter_notify_apprise_bin is ansible.builtin.match('^/[^\r\n]+\Z')
+      - certspotter_notify_apprise_config is string
+      - certspotter_notify_apprise_config is ansible.builtin.match('^/[^\r\n]+\Z')
+      - certspotter_notify_apprise_urls is sequence
+      - certspotter_notify_apprise_urls is not string
+      - certspotter_notify_apprise_urls | select('string') | list | length == certspotter_notify_apprise_urls | length
+      - >-
+        certspotter_notify_apprise_urls
+        | map('trim')
+        | select('ansible.builtin.match', '^[^\r\n]+$')
+        | list | length == certspotter_notify_apprise_urls | length
+      - certspotter_notify_apprise_tags is sequence
+      - certspotter_notify_apprise_tags is not string
+      - certspotter_notify_apprise_tags | select('string') | list | length == certspotter_notify_apprise_tags | length
+      - >-
+        certspotter_notify_apprise_tags
+        | map('trim')
+        | select('ansible.builtin.match', '^\S+$')
+        | list | length == certspotter_notify_apprise_tags | length
+      - certspotter_notify_apprise_input_format in ['markdown', 'text']
+    fail_msg: >-
+      Check the notification options and set certspotter_notify_apprise_bin to the absolute path
+      of an installed Apprise CLI.
+    quiet: true
+
 - name: "validate | Assert certspotter_hooks entries have valid metadata"
   when:
     - certspotter_state != 'absent'
@@ -180,6 +215,9 @@
       - __certspotter_hook['name'] is ansible.builtin.match('^[A-Za-z0-9][A-Za-z0-9._-]*$')
       - __certspotter_hook['type'] is defined
       - __certspotter_hook['type'] in ['telegram', 'dingtalk', 'custom']
+      - >-
+        not (certspotter_notify_enabled | ansible.builtin.bool)
+        or __certspotter_hook['name'] != __certspotter_apprise_hook_name
       - (__certspotter_hook['state'] | default('present')) in ['present', 'absent']
       - >-
         __certspotter_hook['events'] is not defined

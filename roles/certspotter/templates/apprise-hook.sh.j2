@@ -1,0 +1,12 @@
+#jinja2: lstrip_blocks: True, trim_blocks: True
+#!/bin/sh
+# {{ __certspotter_apprise_hook_marker }}
+exec /usr/bin/python3 {{ __certspotter_apprise_lib_path | ansible.builtin.quote }} \
+  --apprise {{ certspotter_notify_apprise_bin | ansible.builtin.quote }} \
+  --config {{ certspotter_notify_apprise_config | ansible.builtin.quote }} \
+  --input-format {{ certspotter_notify_apprise_input_format | ansible.builtin.quote }} \
+{% for tag in certspotter_notify_apprise_tags %}
+  {{ ('--tag=' ~ (tag | trim)) | ansible.builtin.quote }} \
+{% endfor %}
+  {{ ('--title-prefix=' ~ (certspotter_notify_title_prefix | trim)) | ansible.builtin.quote }} \
+  --timeout {{ certspotter_notify_apprise_timeout | int }}

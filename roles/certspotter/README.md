@@ -102,6 +102,25 @@ dicts in `certspotter_hooks`. Multiple hooks of the same `type` are supported
 built-in hook fans out across all configured `channels` without aborting on an
 individual channel failure.
 
+- **Apprise (`certspotter_notify_enabled: true`)**. The built-in
+  `hooks.d/10-apprise` hook uses the global notification event filter and host
+  label. Install Apprise 2.x on the target with
+  `ak1ra_lab.general.pyproject_install` or another installer before enabling
+  notifications. The default CLI path is `/var/lib/apprise/venv/bin/apprise`,
+  overridable with `certspotter_notify_apprise_bin`. Use a different name for
+  other hooks when the built-in Apprise hook is enabled.
+  - Supply `certspotter_notify_apprise_urls` to render
+    `/etc/certspotter/apprise.yml` with `0640 root:certspotter` permissions.
+    For a custom location, provision its parent directory if it is outside
+    the role-managed directories.
+    To supply an existing configuration, leave the URL list empty and set
+    `certspotter_notify_apprise_config` to a file readable by the service user.
+    Store external files outside the role's config, state and cache directories
+    so they survive teardown.
+  - Use tags to select destinations from an existing config. The hook passes
+    the message body over stdin and uses Apprise's memory storage mode under the
+    hardened service. Its wall-clock timeout is independent of the Telegram
+    and DingTalk hooks' network timeout.
 - **Telegram Bot (`type: telegram`)**: zero-dependency Python 3 stdlib engine
   at `lib/hook-telegram.py` invoked by `hooks.d/<name>`. Sends HTML-formatted
   alerts to one or more `(chat_id, thread_id)` channels sharing a `bot_token`,
@@ -129,6 +148,8 @@ individual channel failure.
 
 ## Requirements
 
+Apprise notifications require Python 3 and an externally installed Apprise 2.x CLI.
+
 - For `certspotter_install_source: package`: Debian 12 or 13 managed node.
 - For `certspotter_install_source: go_build`: `go` on the controller (`go_build`
   fails immediately if missing; upstream `v0.25.0+` declares `go 1.25.0` or
@@ -148,7 +169,7 @@ individual channel failure.
 | `/etc/certspotter/watchlist` | `root:root` `0644` | Monitored domains (`.example.com` for tree, `example.com` for exact host) |
 | `/etc/certspotter/email_recipients` | `root:root` `0644` | Native `sendmail` recipients (removed when `certspotter_email_recipients` is empty) |
 | `/etc/certspotter/certspotter.env` | `root:root` `0600` | Systemd `EnvironmentFile=` holding namespaced hook secrets and options |
-| `/etc/certspotter/lib/` | `root:root` `0755` | Shared built-in hook engines (`hook-telegram.py`, `hook-dingtalk.py`) |
+| `/etc/certspotter/lib/` | `root:root` `0755` | Hook engines for enabled Telegram, DingTalk and Apprise notifications |
 | `/etc/certspotter/hooks.d/` | `root:root` `0755` | Per-hook wrappers and custom executable scripts |
 | `/etc/systemd/system/certspotter.service` | `root:root` `0644` | Hardened systemd unit |
 | `/var/lib/certspotter` | `certspotter:certspotter` `0750` | Persistent CT log checkpoints, error logs, and saved certificates |
@@ -226,3 +247,5 @@ Apply the role with `certspotter_state: absent` (keeping the matching
 Setting `certspotter_metrics_enabled: false` or `certspotter_state: absent`
 removes the role-managed metrics timer, service, binary, and textfile.
 Node Exporter stays installed for other collectors.
+
+The caller manages the Apprise installation lifecycle.

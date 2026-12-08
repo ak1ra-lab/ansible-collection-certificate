@@ -19,3 +19,37 @@
         owner: root
         group: root
         mode: "0644"
+
+    - name: "Create the old Apprise wrapper directory on Debian 12"
+      when: ansible_facts['distribution_major_version'] | default('') == '12'
+      ansible.builtin.file:
+        path: /etc/certspotter-molecule/hooks.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: "Seed the previous Apprise wrapper on Debian 12"
+      when: ansible_facts['distribution_major_version'] | default('') == '12'
+      ansible.builtin.copy:
+        content: |
+          #!/bin/sh
+          # Ansible managed
+          exec /var/lib/apprise/venv/bin/python /etc/certspotter-molecule/lib/hook-apprise.py "$@"
+        dest: /etc/certspotter-molecule/hooks.d/10-apprise
+        owner: root
+        group: root
+        mode: "0755"
+
+- name: "Install the external Apprise CLI fixture"
+  hosts: all
+  gather_facts: true
+  become: true
+  tasks:
+    - name: "Install Apprise from PyPI"
+      ansible.builtin.include_role:
+        name: ak1ra_lab.general.pyproject_install
+      vars:
+        pyproject_install_source: pypi
+        pyproject_install_package_name: "apprise>=2,<3"
+        pyproject_install_venv_dir: /var/lib/apprise/venv

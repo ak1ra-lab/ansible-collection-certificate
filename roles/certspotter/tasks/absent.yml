@@ -33,6 +33,24 @@
     path: "{{ __certspotter_bin }}"
     state: absent
 
+- name: "absent | Check for role-managed Apprise configuration"
+  no_log: true
+  ansible.builtin.slurp:
+    src: '{{ certspotter_notify_apprise_config }}'
+  register: __certspotter_absent_apprise_config
+  failed_when: false
+
+- name: "absent | Remove role-managed Apprise configuration"
+  when:
+    - __certspotter_absent_apprise_config.content is defined
+    - >-
+      'Managed by ak1ra_lab.certificate.certspotter'
+      in (__certspotter_absent_apprise_config.content | ansible.builtin.b64decode)
+  no_log: true
+  ansible.builtin.file:
+    path: '{{ certspotter_notify_apprise_config }}'
+    state: absent
+
 - name: "absent | Remove certspotter configuration, env, state, and cache paths"
   ansible.builtin.file:
     path: "{{ __certspotter_absent_path }}"

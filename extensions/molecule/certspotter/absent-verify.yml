@@ -30,3 +30,23 @@
       loop_control:
         loop_var: _stat_item
         label: "{{ _stat_item._absent_path }}"
+
+    - name: "Collect shared Apprise paths that must survive certspotter teardown"
+      ansible.builtin.stat:
+        path: '{{ _shared_apprise_path }}'
+      loop:
+        - /var/lib/apprise/venv/bin/apprise
+      loop_control:
+        loop_var: _shared_apprise_path
+      register: _certspotter_shared_apprise
+
+    - name: "Assert shared Apprise installation was preserved during certspotter teardown"
+      ansible.builtin.assert:
+        that:
+          - _shared_item.stat.exists
+        fail_msg: "{{ _shared_item._shared_apprise_path }} must not be removed by certspotter_state=absent"
+        quiet: true
+      loop: '{{ _certspotter_shared_apprise.results }}'
+      loop_control:
+        loop_var: _shared_item
+        label: '{{ _shared_item._shared_apprise_path }}'

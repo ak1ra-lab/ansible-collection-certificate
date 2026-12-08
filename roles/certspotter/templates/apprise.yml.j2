@@ -1,0 +1,7 @@
+#jinja2: lstrip_blocks: True, trim_blocks: True
+# Managed by ak1ra_lab.certificate.certspotter - do not edit.
+version: 1
+urls:
+{% for url in certspotter_notify_apprise_urls %}
+  - {{ url | ansible.builtin.to_json }}
+{% endfor %}

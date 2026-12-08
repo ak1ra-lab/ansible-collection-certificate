@@ -1,0 +1,143 @@
+---
+- name: "notify | Check the Apprise CLI executable"
+  when: certspotter_notify_enabled | ansible.builtin.bool
+  ansible.builtin.stat:
+    path: '{{ certspotter_notify_apprise_bin }}'
+    follow: true
+    get_checksum: false
+    get_mime: false
+  register: __certspotter_notify_apprise_cli
+
+- name: "notify | Validate the Apprise CLI executable"
+  when: certspotter_notify_enabled | ansible.builtin.bool
+  ansible.builtin.assert:
+    that:
+      - __certspotter_notify_apprise_cli.stat.isreg | default(false)
+      - __certspotter_notify_apprise_cli.stat.executable | default(false)
+    fail_msg: >-
+      Install a compatible Apprise CLI on the target and set certspotter_notify_apprise_bin to its
+      executable path (currently {{ certspotter_notify_apprise_bin }}).
+    quiet: true
+
+- name: "notify | Render managed Apprise configuration"
+  when:
+    - certspotter_notify_enabled | ansible.builtin.bool
+    - certspotter_notify_apprise_urls | length > 0
+  no_log: true
+  ansible.builtin.template:
+    src: apprise.yml.j2
+    dest: '{{ certspotter_notify_apprise_config }}'
+    owner: root
+    group: '{{ certspotter_group }}'
+    mode: "0640"
+  notify:
+    - certspotter restart certspotter.service
+
+- name: "notify | Check external Apprise configuration file"
+  when:
+    - certspotter_notify_enabled | ansible.builtin.bool
+    - certspotter_notify_apprise_urls | length == 0
+  ansible.builtin.stat:
+    path: '{{ certspotter_notify_apprise_config }}'
+  register: __certspotter_notify_external_config
+
+- name: "notify | Assert external Apprise configuration file exists"
+  when:
+    - certspotter_notify_enabled | ansible.builtin.bool
+    - certspotter_notify_apprise_urls | length == 0
+  ansible.builtin.assert:
+    that:
+      - __certspotter_notify_external_config.stat.exists | default(false)
+      - __certspotter_notify_external_config.stat.isreg | default(false)
+    fail_msg: >-
+      certspotter_notify_enabled is true with no certspotter_notify_apprise_urls,
+      so certspotter_notify_apprise_config ({{ certspotter_notify_apprise_config }})
+      must already exist as a file readable by {{ certspotter_user }}.
+    quiet: true
+
+- name: "notify | Inspect the Apprise hook path"
+  ansible.builtin.stat:
+    path: '{{ __certspotter_apprise_hook_path }}'
+    get_checksum: false
+    get_mime: false
+  register: __certspotter_apprise_hook_stat
+
+- name: "notify | Read the existing Apprise hook"
+  when: __certspotter_apprise_hook_stat.stat.isreg | default(false)
+  no_log: true
+  ansible.builtin.slurp:
+    src: '{{ __certspotter_apprise_hook_path }}'
+  register: __certspotter_existing_apprise_hook
+  failed_when: false
+
+- name: "notify | Check ownership of the Apprise hook path"
+  when: certspotter_notify_enabled | ansible.builtin.bool
+  ansible.builtin.assert:
+    that:
+      - >-
+        not __certspotter_apprise_hook_stat.stat.exists
+        or __certspotter_manages_apprise_hook
+    fail_msg: "Move the existing hook at {{ __certspotter_apprise_hook_path }} before enabling Apprise."
+    quiet: true
+
+- name: "notify | Deploy built-in Apprise notification hook engine"
+  when: certspotter_notify_enabled | ansible.builtin.bool
+  ansible.builtin.copy:
+    src: hook-apprise.py
+    dest: '{{ __certspotter_apprise_lib_path }}'
+    owner: root
+    group: root
+    mode: "0755"
+  notify:
+    - certspotter restart certspotter.service
+
+- name: "notify | Deploy built-in Apprise hook wrapper under hooks.d"
+  when: certspotter_notify_enabled | ansible.builtin.bool
+  ansible.builtin.template:
+    src: apprise-hook.sh.j2
+    dest: '{{ __certspotter_apprise_hook_path }}'
+    owner: root
+    group: root
+    mode: "0755"
+  notify:
+    - certspotter restart certspotter.service
+
+- name: "notify | Remove the built-in Apprise hook when disabled"
+  when:
+    - not (certspotter_notify_enabled | ansible.builtin.bool)
+    - __certspotter_manages_apprise_hook
+  ansible.builtin.file:
+    path: '{{ __certspotter_apprise_hook_path }}'
+    state: absent
+  notify:
+    - certspotter restart certspotter.service
+
+- name: "notify | Remove built-in Apprise hook engine when disabled"
+  when: not (certspotter_notify_enabled | ansible.builtin.bool)
+  ansible.builtin.file:
+    path: '{{ __certspotter_apprise_lib_path }}'
+    state: absent
+  notify:
+    - certspotter restart certspotter.service
+
+- name: "notify | Check for role-managed Apprise configuration when disabled"
+  when: not (certspotter_notify_enabled | ansible.builtin.bool)
+  no_log: true
+  ansible.builtin.slurp:
+    src: '{{ certspotter_notify_apprise_config }}'
+  register: __certspotter_notify_existing_config
+  failed_when: false
+
+- name: "notify | Remove role-managed Apprise configuration when disabled"
+  when:
+    - not (certspotter_notify_enabled | ansible.builtin.bool)
+    - __certspotter_notify_existing_config.content is defined
+    - >-
+      'Managed by ak1ra_lab.certificate.certspotter'
+      in (__certspotter_notify_existing_config.content | ansible.builtin.b64decode)
+  no_log: true
+  ansible.builtin.file:
+    path: '{{ certspotter_notify_apprise_config }}'
+    state: absent
+  notify:
+    - certspotter restart certspotter.service

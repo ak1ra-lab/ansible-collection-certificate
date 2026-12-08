@@ -1,0 +1,6 @@
+---
+minor_changes:
+  - >-
+    Add an opt-in Apprise hook alongside the existing Cert Spotter hooks.
+    The role uses an externally installed Apprise CLI with a role-managed or
+    caller-provided notification config.

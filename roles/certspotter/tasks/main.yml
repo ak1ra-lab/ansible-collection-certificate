@@ -19,6 +19,9 @@
     - name: "Configure certspotter watchlist, environment, and hooks"
       ansible.builtin.include_tasks: configure.yml
 
+    - name: "Configure Apprise notifications"
+      ansible.builtin.include_tasks: notify.yml
+
     - name: "Deploy and start the certspotter systemd service"
       ansible.builtin.include_tasks: service.yml
 

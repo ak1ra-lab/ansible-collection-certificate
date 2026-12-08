@@ -97,10 +97,65 @@
       vars:
         _env_text: "{{ _certspotter_env_content.content | ansible.builtin.b64decode }}"
 
+    - name: "Read the rendered Apprise hook wrapper"
+      ansible.builtin.slurp:
+        src: '{{ _certspotter_config_dir }}/hooks.d/10-apprise'
+      register: _certspotter_apprise_wrapper
+
+    - name: "Assert the Apprise hook wrapper executes with the external CLI path"
+      ansible.builtin.assert:
+        that:
+          - "'/var/lib/apprise/venv/bin/apprise' in (_certspotter_apprise_wrapper.content | ansible.builtin.b64decode)"
+          - "'/etc/certspotter-molecule/lib/hook-apprise.py' in (_certspotter_apprise_wrapper.content | ansible.builtin.b64decode)"
+        fail_msg: "hooks.d/10-apprise must invoke lib/hook-apprise.py with the external CLI path"
+        quiet: true
+
+    - name: "Collect Apprise binary and certspotter Apprise config metadata"
+      ansible.builtin.stat:
+        path: '{{ _apprise_path }}'
+      loop:
+        - /var/lib/apprise/venv/bin/apprise
+        - '{{ _certspotter_config_dir }}/apprise.yml'
+      loop_control:
+        loop_var: _apprise_path
+      register: _certspotter_apprise_paths
+
+    - name: "Assert Apprise binary and 0640 root:certspotter apprise.yml"
+      ansible.builtin.assert:
+        that:
+          - _certspotter_apprise_paths.results[0].stat.exists
+          - _certspotter_apprise_paths.results[0].stat.executable
+          - _certspotter_apprise_paths.results[1].stat.exists
+          - _certspotter_apprise_paths.results[1].stat.mode == '0640'
+          - _certspotter_apprise_paths.results[1].stat.pw_name == 'root'
+          - _certspotter_apprise_paths.results[1].stat.gr_name == 'certspotter'
+        fail_msg: "certspotter Apprise CLI or config permissions did not match expectations"
+        quiet: true
+
+    - name: "Read the certspotter Apprise configuration"
+      no_log: true
+      ansible.builtin.slurp:
+        src: '{{ _certspotter_config_dir }}/apprise.yml'
+      register: _certspotter_apprise_config
+
+    - name: "Assert the certspotter Apprise configuration contains the configured URL"
+      no_log: true
+      ansible.builtin.assert:
+        that:
+          - "'Managed by ak1ra_lab.certificate.certspotter' in _apprise_cfg_text"
+          - "'version: 1' in _apprise_cfg_text"
+          - "'json://127.0.0.1:18088/certspotter' in _apprise_cfg_text"
+        fail_msg: "unexpected certspotter apprise.yml content"
+        quiet: true
+      vars:
+        _apprise_cfg_text: '{{ _certspotter_apprise_config.content | ansible.builtin.b64decode }}'
+
     - name: "Collect the deployed shared hook engines and hooks.d scripts"
       ansible.builtin.stat:
         path: "{{ _certspotter_config_dir }}/{{ _hook_relpath }}"
       loop:
+        - lib/hook-apprise.py
+        - hooks.d/10-apprise
         - lib/hook-telegram.py
         - lib/hook-dingtalk.py
         - hooks.d/10-telegram-ops

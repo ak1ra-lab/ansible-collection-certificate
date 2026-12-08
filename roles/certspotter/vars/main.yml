@@ -46,6 +46,19 @@ __certspotter_email_recipients_path: "{{ certspotter_config_dir }}/email_recipie
 __certspotter_hooks_dir: "{{ certspotter_config_dir }}/hooks.d"
 __certspotter_lib_dir: "{{ certspotter_config_dir }}/lib"
 
+# Built-in Apprise hook paths.
+__certspotter_apprise_hook_name: "10-apprise"
+__certspotter_apprise_hook_path: "{{ __certspotter_hooks_dir }}/{{ __certspotter_apprise_hook_name }}"
+__certspotter_apprise_lib_path: "{{ __certspotter_lib_dir }}/hook-apprise.py"
+__certspotter_apprise_hook_marker: "Managed by ak1ra_lab.certificate.certspotter Apprise hook."
+# Older Apprise wrappers ended with the role's helper path and forwarded argv.
+__certspotter_previous_apprise_hook_pattern: >-
+  (?m)^exec [^\n]+ {{ (__certspotter_apprise_lib_path | ansible.builtin.quote) | ansible.builtin.regex_escape }} "\$@"$
+__certspotter_apprise_hook_contents: "{{ __certspotter_existing_apprise_hook.content | default('') | ansible.builtin.b64decode }}"
+__certspotter_manages_apprise_hook: >-
+  {{ __certspotter_apprise_hook_marker in __certspotter_apprise_hook_contents
+     or __certspotter_apprise_hook_contents is ansible.builtin.search(__certspotter_previous_apprise_hook_pattern) }}
+
 # Shared built-in hook engine scripts deployed under lib/.
 __certspotter_telegram_lib_path: "{{ __certspotter_lib_dir }}/hook-telegram.py"
 __certspotter_dingtalk_lib_path: "{{ __certspotter_lib_dir }}/hook-dingtalk.py"

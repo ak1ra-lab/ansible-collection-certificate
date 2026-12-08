@@ -1,7 +1,25 @@
 ---
 # certspotter scenario - install certspotter from Debian apt (default), deploy
 # a custom config directory, dedicated system user, EnvironmentFile=, native
-# email_recipients, and Telegram/DingTalk/custom hooks, then tear it down.
-#
-# The scenario inherits the shared test sequence from
-# extensions/molecule/config.yml.
+# email_recipients, built-in Apprise CLI notifications, and generic hooks,
+# exercise the Apprise hook as the unprivileged certspotter user, then tear
+# the role down.
+
+ansible:
+  playbooks:
+    side_effect: side_effect.yml
+
+scenario:
+  test_sequence:
+    - dependency
+    - destroy
+    - syntax
+    - create
+    - prepare
+    - converge
+    - idempotence
+    - side_effect
+    - verify
+    - cleanup
+    - verify absent-verify.yml
+    - destroy

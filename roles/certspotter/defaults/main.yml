@@ -89,6 +89,21 @@ certspotter_notify_events: []
 # host or environment. Empty uses the host's hostname at runtime.
 certspotter_notify_host_label: ""
 
+# Optional Apprise CLI hook. Shares the global event filter and host label above.
+certspotter_notify_enabled: false
+certspotter_notify_title_prefix: ""
+certspotter_notify_apprise_timeout: 30
+# Absolute path to an Apprise CLI installed by the caller.
+certspotter_notify_apprise_bin: /var/lib/apprise/venv/bin/apprise
+
+# Apprise configuration rendered when URLs are provided, or an external file.
+certspotter_notify_apprise_config: "{{ certspotter_config_dir }}/apprise.yml"
+certspotter_notify_apprise_urls: []
+# Optional Apprise tag filters applied when sending notifications.
+certspotter_notify_apprise_tags: []
+# Message body format passed to Apprise (markdown | text).
+certspotter_notify_apprise_input_format: markdown
+
 # List of notification hooks deployed under hooks.d/. Multiple hooks of the same
 # type are supported (for example separate bots or event routing), and built-in
 # Telegram/DingTalk hooks each support multiple channels in a single hook.

@@ -115,6 +115,55 @@ argument_specs:
         type: str
         default: ''
         required: false
+      certspotter_notify_enabled:
+        description: Enable the built-in Apprise hook. The hook uses the global notification event filter and host label.
+        type: bool
+        default: false
+        required: false
+      certspotter_notify_title_prefix:
+        description: Optional prefix prepended to Apprise notification titles.
+        type: str
+        default: ''
+        required: false
+      certspotter_notify_apprise_timeout:
+        description: Wall-clock timeout in seconds for each Apprise CLI invocation.
+        type: int
+        default: 30
+        required: false
+      certspotter_notify_apprise_bin:
+        description: Absolute path to an externally installed Apprise CLI executable.
+        type: str
+        default: /var/lib/apprise/venv/bin/apprise
+        required: false
+      certspotter_notify_apprise_config:
+        description: Apprise configuration file passed to the CLI. Rendered by the role (0640) when
+          certspotter_notify_apprise_urls is non-empty, or treated as an existing external config when empty.
+          For a custom location, provide its parent directory if the role does not already manage it.
+        type: str
+        default: '{{ certspotter_config_dir }}/apprise.yml'
+        required: false
+      certspotter_notify_apprise_urls:
+        description: List of Apprise notification service URLs rendered into certspotter_notify_apprise_config. Keep in
+          Ansible Vault.
+        type: list
+        elements: str
+        default: []
+        required: false
+        no_log: true
+      certspotter_notify_apprise_tags:
+        description: Optional list of Apprise tag filters applied when sending notifications.
+        type: list
+        elements: str
+        default: []
+        required: false
+      certspotter_notify_apprise_input_format:
+        description: Message input format passed to the Apprise CLI.
+        type: str
+        choices:
+          - markdown
+          - text
+        default: markdown
+        required: false
       certspotter_hooks:
         description: List of notification hooks deployed under hooks.d/. Supports multiple hooks of the same type and
           multi-channel fan-out inside Telegram and DingTalk hooks, with secrets stored in certspotter_env_file.
