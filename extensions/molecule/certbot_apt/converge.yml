@@ -29,6 +29,65 @@
         deploy_hooks:
           - "echo per-cert >> /tmp/molecule-ak1ra-certificate-certbot-pebble/hooks.log"
   tasks:
-    - name: include the certbot role
-      ansible.builtin.include_role:
-        name: ak1ra_lab.certificate.certbot
+    # Molecule destroys the containers after a failed sequence, and the role
+    # hides the certbot output when external account binding is configured, so
+    # a failure in the role would otherwise leave only an exit code.  Dump the
+    # fixture logs before re-raising.  certbot logs its whole command line
+    # (including --eab-hmac-key) and may log key material, so the log is read
+    # with no_log and printed with those lines filtered out.
+    - name: obtain the certificate with the certbot role
+      block:
+        - name: include the certbot role
+          ansible.builtin.include_role:
+            name: ak1ra_lab.certificate.certbot
+      rescue:
+        - name: collect the certbot log tail
+          no_log: true
+          ansible.builtin.command:
+            argv:
+              - tail
+              - -n
+              - "50"
+              - /var/log/letsencrypt/letsencrypt.log
+          register: _certbot_diag_certbot_log
+          changed_when: false
+          failed_when: false
+
+        - name: collect the Pebble log tail
+          ansible.builtin.command:
+            argv:
+              - tail
+              - -n
+              - "50"
+              - /tmp/molecule-ak1ra-certificate-certbot-pebble/pebble.log
+          register: _certbot_diag_pebble_log
+          changed_when: false
+          failed_when: false
+
+        - name: collect the challenge test server log tail
+          ansible.builtin.command:
+            argv:
+              - tail
+              - -n
+              - "50"
+              - /tmp/molecule-ak1ra-certificate-certbot-pebble/challtestsrv.log
+          register: _certbot_diag_challtestsrv_log
+          changed_when: false
+          failed_when: false
+
+        - name: report the fixture logs
+          ansible.builtin.debug:
+            msg:
+              - "certbot (/var/log/letsencrypt/letsencrypt.log):"
+              - >-
+                {{ _certbot_diag_certbot_log.stdout_lines | default([])
+                   | reject('ansible.builtin.search', '(?i)arguments:|eab.hmac.key|-----BEGIN')
+                   | list }}
+              - "pebble (pebble.log):"
+              - "{{ _certbot_diag_pebble_log.stdout_lines | default([]) }}"
+              - "challenge test server (challtestsrv.log):"
+              - "{{ _certbot_diag_challtestsrv_log.stdout_lines | default([]) }}"
+
+        - name: fail with the fixture logs reported above
+          ansible.builtin.fail:
+            msg: the certbot role failed; see the fixture logs printed above

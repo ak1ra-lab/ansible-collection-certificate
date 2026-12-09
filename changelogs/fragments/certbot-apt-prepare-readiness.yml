@@ -1,0 +1,14 @@
+---
+minor_changes:
+  - >-
+    The ``certbot_apt`` Molecule scenario now waits for the challenge test
+    server and the Pebble ACME directory to answer before converging, and
+    registers the scenario domain explicitly instead of relying on the default
+    DNS answer. Waiting on listening ports alone let converge race the
+    services' startup.
+  - >-
+    The ``certbot_apt`` Molecule scenario now dumps the certbot, Pebble and
+    challenge test server logs when the role fails. Molecule destroys the
+    containers after a failed sequence and the role hides the certbot output
+    when external account binding is configured, so failures previously left
+    only an exit code.

@@ -110,3 +110,32 @@
       loop:
         - 8053
         - 14000
+
+    # A listening port does not prove the services answer: the DNS and ACME
+    # handlers may still be coming up, and Pebble fails an authorization on
+    # the first DNS or HTTP-01 error instead of retrying it.  Register the
+    # scenario domain explicitly (instead of relying on the default answer)
+    # and read the ACME directory so converge only starts once both respond.
+    - name: register the scenario domain in the challenge test server
+      ansible.builtin.uri:
+        url: http://127.0.0.1:8055/add-a
+        method: POST
+        body_format: json
+        body:
+          host: molecule-certbot.test
+          addresses:
+            - 127.0.0.1
+      register: _certbot_challtestsrv_a
+      until: _certbot_challtestsrv_a.status == 200
+      retries: 30
+      delay: 1
+
+    - name: wait for the Pebble ACME directory
+      ansible.builtin.uri:
+        url: https://127.0.0.1:14000/dir
+        validate_certs: false
+        return_content: true
+      register: _certbot_pebble_directory
+      until: _certbot_pebble_directory.status == 200
+      retries: 30
+      delay: 1
