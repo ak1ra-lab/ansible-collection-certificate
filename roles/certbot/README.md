@@ -283,6 +283,65 @@ certbot_notify_apprise_urls:
   `certbot_notify_apprise_config` only if it carries the role-managed marker.
   The caller manages the Apprise installation lifecycle.
 
+### Verify notification delivery
+
+After enabling notifications, run the deployed helper on the managed host
+to send a test renewal notification without making an ACME request or
+running the deploy hooks. Use an existing lineage path to include its
+certificate expiry.
+
+```shell
+sudo env \
+  RENEWED_LINEAGE=/etc/letsencrypt/live/example.com \
+  RENEWED_DOMAINS=example.com \
+  /usr/bin/python3 /etc/letsencrypt/lib/certbot-notify.py \
+  --event renewed \
+  --apprise /var/lib/apprise/venv/bin/apprise \
+  --config /etc/letsencrypt/credentials/apprise.yml \
+  --title-prefix '[TEST]'
+```
+
+To exercise the failure notification, pass simulated systemd failure variables
+to the helper and use an empty temporary directory for logs.
+
+```shell
+test_logs="$(mktemp -d)"
+sudo env SERVICE_RESULT=exit-code EXIT_CODE=exited EXIT_STATUS=1 \
+  /usr/bin/python3 /etc/letsencrypt/lib/certbot-notify.py \
+  --event failure \
+  --apprise /var/lib/apprise/venv/bin/apprise \
+  --config /etc/letsencrypt/credentials/apprise.yml \
+  --log-dir "$test_logs" \
+  --title-prefix '[TEST]'
+rmdir "$test_logs"
+```
+
+Adjust the paths to match the deployment. Repeat `--tag` for each configured
+`certbot_notify_apprise_tags` entry to test the same routing. Confirm that the
+test message arrives at each intended destination. For the role-managed
+service, `systemctl cat certbot.service` shows the helper invocation in
+`ExecStopPost` when failure notifications are enabled.
+
+### Verify the renewal deploy hook
+
+Use the Certbot binary and directory arguments from the service's
+`ExecStart` to test one configured certificate. With the default apt
+installation and directory paths, run the following command.
+
+```shell
+sudo /usr/bin/certbot renew --cert-name example.com --dry-run --run-deploy-hooks
+```
+
+The dry run uses Let's Encrypt staging by default. If the deployment sets
+`--server` in the command or `cli.ini`, select a test ACME endpoint explicitly.
+After the test renewal succeeds, Certbot runs the configured deploy hooks,
+including any business commands, using the currently active certificate.
+Check that the notification arrives even if the Certbot command succeeds,
+since the deploy wrapper reports Apprise errors without failing renewal.
+For Debian 12's stock Certbot 2.1, use the helper commands above to test
+delivery. [Certbot command reference](https://eff-certbot.readthedocs.io/en/stable/man/certbot.html) ·
+[Debian 12 Certbot manual](https://manpages.debian.org/bookworm/certbot/certbot.1.en.html)
+
 ## Paths and composition
 
 `certbot_config_dir`, `certbot_work_dir`, `certbot_log_dir`, and the

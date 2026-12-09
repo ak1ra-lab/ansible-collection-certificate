@@ -129,6 +129,27 @@ experimental.
 - **Proxies and global env**: pass `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY`, or
   other shared environment variables via `certspotter_extra_env`.
 
+### Verify Apprise delivery
+
+After enabling Apprise, run the installed hook once with a synthetic event
+on the managed host. A transient systemd service uses the Cert Spotter
+account and environment file, including the configured event filter and
+proxy settings. The command uses the role defaults.
+
+```shell
+sudo systemd-run --pipe --collect \
+  --uid=certspotter --gid=certspotter \
+  --property=EnvironmentFile=/etc/certspotter/certspotter.env \
+  --setenv=EVENT=discovered_cert \
+  --setenv='SUMMARY=[TEST] Cert Spotter Apprise delivery' \
+  /etc/certspotter/hooks.d/10-apprise
+```
+
+Use the deployed user, group and paths if they differ. Choose an `EVENT`
+allowed by `certspotter_notify_events`, such as `error` to test the
+monitoring-error notification. Confirm that the test message arrives at
+each intended destination.
+
 ## Requirements
 
 Apprise notifications require Python 3 and an externally installed Apprise 2.x CLI.
