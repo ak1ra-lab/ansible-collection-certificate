@@ -35,7 +35,7 @@ Role families
        solver or EAB credentials.
    * - ``certspotter``
      - Deploy SSLMate Cert Spotter from the Debian package, ``go_build``, or an
-       existing binary as a hardened systemd service with Telegram, DingTalk,
+       existing binary as a hardened systemd service with Apprise,
        custom hooks, or native ``sendmail`` alerts.
 
 acme-dns flow
@@ -74,8 +74,9 @@ certspotter flow
 ``certspotter`` monitors public Certificate Transparency logs for a watchlist
 of domains. It installs the Debian package by default or builds upstream on the
 controller with ``ak1ra_lab.general.go_build``, runs ``certspotter.service``
-under a dedicated system account, and injects webhook credentials into
-``hooks.d`` scripts via a root-only ``0600`` ``EnvironmentFile``. Host mail
+under a dedicated system account, and deploys the Apprise hook and custom
+scripts under ``hooks.d``. Apprise reads its own configuration file. Custom
+scripts can receive secrets via a root-only ``0600`` ``EnvironmentFile``. Host mail
 delivery (such as ``msmtp-mta``) remains outside the role and integrates
 through ``certspotter_email_recipients`` and
 ``certspotter_supplementary_groups``.

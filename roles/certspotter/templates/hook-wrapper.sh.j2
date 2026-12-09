@@ -1,4 +1,0 @@
-#jinja2: lstrip_blocks: True, trim_blocks: True
-#!/bin/sh
-# {{ ansible_managed }}
-exec /usr/bin/env python3 {{ __certspotter_hook_script_path }} --hook {{ __certspotter_hook_id }} "$@"

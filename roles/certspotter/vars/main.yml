@@ -59,17 +59,9 @@ __certspotter_manages_apprise_hook: >-
   {{ __certspotter_apprise_hook_marker in __certspotter_apprise_hook_contents
      or __certspotter_apprise_hook_contents is ansible.builtin.search(__certspotter_previous_apprise_hook_pattern) }}
 
-# Shared built-in hook engine scripts deployed under lib/.
-__certspotter_telegram_lib_path: "{{ __certspotter_lib_dir }}/hook-telegram.py"
-__certspotter_dingtalk_lib_path: "{{ __certspotter_lib_dir }}/hook-dingtalk.py"
-
 # Derived hook subsets (entries whose state defaults to or equals "present").
 __certspotter_present_hooks: >-
   {{
     (certspotter_hooks | rejectattr('state', 'defined') | list)
     + (certspotter_hooks | selectattr('state', 'defined') | selectattr('state', 'equalto', 'present') | list)
   }}
-__certspotter_has_telegram_hooks: >-
-  {{ (__certspotter_present_hooks | selectattr('type', 'equalto', 'telegram') | list | length) > 0 }}
-__certspotter_has_dingtalk_hooks: >-
-  {{ (__certspotter_present_hooks | selectattr('type', 'equalto', 'dingtalk') | list | length) > 0 }}

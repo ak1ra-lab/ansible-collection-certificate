@@ -3,7 +3,7 @@
 #
 # Deploy SSLMate Cert Spotter as a hardened systemd daemon running under a
 # dedicated system user to monitor public Certificate Transparency logs and
-# dispatch alerts via Telegram, DingTalk, custom hooks, or native sendmail.
+# dispatch alerts via Apprise, custom hooks, or native sendmail.
 #
 # Architecture:
 #   1) Install certspotter from the Debian package (default), build upstream on
@@ -79,11 +79,8 @@ certspotter_email_recipients: []
 
 # ── notification hooks ───────────────────────────────────────────────────────
 
-# Global network timeout in seconds for the built-in Telegram and DingTalk hooks.
-certspotter_notify_timeout: 15
-# Optional global default list of certspotter EVENT values forwarded by built-in
-# hooks (for example ["discovered_cert", "error"]). Empty forwards all events;
-# individual hooks can override this via their own `events` key.
+# Optional list of certspotter EVENT values forwarded by the Apprise hook.
+# Empty forwards all events.
 certspotter_notify_events: []
 # Optional label included in notification headers to identify the monitoring
 # host or environment. Empty uses the host's hostname at runtime.
@@ -104,41 +101,8 @@ certspotter_notify_apprise_tags: []
 # Message body format passed to Apprise (markdown | text).
 certspotter_notify_apprise_input_format: markdown
 
-# List of notification hooks deployed under hooks.d/. Multiple hooks of the same
-# type are supported (for example separate bots or event routing), and built-in
-# Telegram/DingTalk hooks each support multiple channels in a single hook.
-#
-# Each entry supports:
-#   name:     required, unique filename inside hooks.d/ (e.g. "10-telegram-ops")
-#   type:     required, one of: telegram, dingtalk, custom
-#   state:    optional, present (default) or absent
-#   events:   optional list of EVENT names (overrides certspotter_notify_events)
-#
-#   telegram: required when type=telegram and state=present
-#     bot_token:                required, Telegram Bot API token (Vault)
-#     api_base_url:             optional, default "https://api.telegram.org"
-#     disable_notification:     optional bool default for channels (false)
-#     disable_web_page_preview: optional bool default for channels (true)
-#     channels:                 required non-empty list of targets:
-#       - chat_id:                  required, user/group/supergroup/@channel
-#         thread_id:                optional forum topic ID (message_thread_id)
-#         disable_notification:     optional bool override for this channel
-#         disable_web_page_preview: optional bool override for this channel
-#
-#   dingtalk: required when type=dingtalk and state=present
-#     channels:                 required non-empty list of robot targets:
-#       - webhook_url: required, DingTalk custom robot webhook URL (Vault)
-#         secret:      optional HMAC-SHA256 signing secret "SEC..." (Vault)
-#         keyword:     optional custom security keyword
-#         at_mobiles:  optional list of mobile numbers to @-mention
-#         is_at_all:   optional bool (default false)
-#
-#   src:      when type=custom and state=present, controller file path (relative
-#             or absolute, mutually exclusive with content)
-#   content:  when type=custom and state=present, inline script body (mutually
-#             exclusive with src)
-#   env:      optional KEY: VALUE secrets/vars for custom hooks, rendered into
-#             certspotter_env_file (0600 root:root)
+# Custom executable hooks with name, type: custom, and optional state.
+# Present hooks take either src or content and an optional env mapping.
 certspotter_hooks: []
 
 # Extra global KEY: VALUE environment variables written to certspotter_env_file

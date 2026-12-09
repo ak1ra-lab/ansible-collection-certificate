@@ -1,6 +1,16 @@
 ---
 minor_changes:
   - >-
-    Add an opt-in Apprise hook alongside the existing Cert Spotter hooks.
+    Add an opt-in Apprise notification hook for Cert Spotter.
     The role uses an externally installed Apprise CLI with a role-managed or
     caller-provided notification config.
+breaking_changes:
+  - >-
+    Remove the built-in ``telegram`` and ``dingtalk`` types from
+    ``certspotter_hooks``, their per-hook ``events`` option, and
+    ``certspotter_notify_timeout``. Use the opt-in Apprise hook for webhook
+    notifications and ``type: custom`` for executable scripts.
+    Before upgrading an existing host, remove the old Telegram and DingTalk
+    entries from inventory and their deployed wrappers from ``hooks.d/``.
+    Also remove ``lib/hook-telegram.py`` and ``lib/hook-dingtalk.py`` under
+    ``certspotter_config_dir``.

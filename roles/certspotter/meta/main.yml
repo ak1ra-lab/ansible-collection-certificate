@@ -5,7 +5,7 @@ galaxy_info:
   author: ak1ra
   description: >-
     Deploy SSLMate Cert Spotter from Debian package, go_build, or an existing
-    binary as a hardened systemd service with Apprise, Telegram, DingTalk,
+    binary as a hardened systemd service with Apprise, custom hooks,
     and native sendmail alerts.
   license: GPL-3.0-or-later
   min_ansible_version: "2.19"

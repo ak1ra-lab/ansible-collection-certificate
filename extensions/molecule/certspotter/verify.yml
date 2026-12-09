@@ -1,7 +1,7 @@
 ---
 # certspotter scenario - verify the apt-installed binary, rendered watchlist,
-# email_recipients, 0600 EnvironmentFile, shared lib/ engines, hooks.d
-# wrappers/scripts, hardened systemd unit, and running service state.
+# email_recipients, 0600 EnvironmentFile, Apprise and custom hooks, hardened
+# systemd unit, and running service state.
 
 - name: "Verify the certspotter deployment"
   hosts: all
@@ -78,7 +78,7 @@
         src: "{{ _certspotter_config_dir }}/certspotter.env"
       register: _certspotter_env_content
 
-    - name: "Assert the EnvironmentFile is 0600 root:root and contains namespaced keys"
+    - name: "Assert the EnvironmentFile protects the Apprise and custom hook settings"
       no_log: true
       ansible.builtin.assert:
         that:
@@ -86,10 +86,10 @@
           - _certspotter_env_stat.stat.mode == '0600'
           - _certspotter_env_stat.stat.pw_name == 'root'
           - _certspotter_env_stat.stat.gr_name == 'root'
-          - "'CERTSPOTTER_HOOK_10_TELEGRAM_OPS_BOT_TOKEN=' in _env_text"
-          - "'CERTSPOTTER_HOOK_10_TELEGRAM_OPS_CHANNELS=' in _env_text"
-          - "'CERTSPOTTER_HOOK_11_TELEGRAM_AUDIT_BOT_TOKEN=' in _env_text"
-          - "'CERTSPOTTER_HOOK_20_DINGTALK_SEC_CHANNELS=' in _env_text"
+          - "'CERTSPOTTER_NOTIFY_EVENTS=\"discovered_cert,error\"' in _env_text"
+          - "'CERTSPOTTER_NOTIFY_HOST_LABEL=\"molecule-certspotter\"' in _env_text"
+          - "'CERTSPOTTER_HOOK_' not in _env_text"
+          - "'CERTSPOTTER_NOTIFY_TIMEOUT=' not in _env_text"
           - "'CUSTOM_HOOK_SECRET=' in _env_text"
           - "'CERTSPOTTER_CUSTOM_FLAG=\"enabled\"' in _env_text"
         fail_msg: "certspotter.env permissions or contents did not match expectations"
@@ -150,23 +150,18 @@
       vars:
         _apprise_cfg_text: '{{ _certspotter_apprise_config.content | ansible.builtin.b64decode }}'
 
-    - name: "Collect the deployed shared hook engines and hooks.d scripts"
+    - name: "Collect the deployed Apprise and custom hook scripts"
       ansible.builtin.stat:
         path: "{{ _certspotter_config_dir }}/{{ _hook_relpath }}"
       loop:
         - lib/hook-apprise.py
         - hooks.d/10-apprise
-        - lib/hook-telegram.py
-        - lib/hook-dingtalk.py
-        - hooks.d/10-telegram-ops
-        - hooks.d/11-telegram-audit
-        - hooks.d/20-dingtalk-sec
         - hooks.d/90-custom
       loop_control:
         loop_var: _hook_relpath
       register: _certspotter_hooks
 
-    - name: "Assert all enabled hook engines and wrappers are executable"
+    - name: "Assert the deployed hook scripts are executable"
       ansible.builtin.assert:
         that:
           - _hook_result.stat.exists
@@ -179,17 +174,30 @@
         loop_var: _hook_result
         label: "{{ _hook_result._hook_relpath }}"
 
-    - name: "Collect absent hook path"
+    - name: "Collect absent and retired hook paths"
       ansible.builtin.stat:
-        path: "{{ _certspotter_config_dir }}/hooks.d/99-removed"
-      register: _certspotter_removed_hook
+        path: '{{ _certspotter_config_dir }}/{{ _hook_relpath }}'
+      loop:
+        - hooks.d/99-removed
+        - hooks.d/10-telegram-ops
+        - hooks.d/11-telegram-audit
+        - hooks.d/20-dingtalk-sec
+        - lib/hook-telegram.py
+        - lib/hook-dingtalk.py
+      loop_control:
+        loop_var: _hook_relpath
+      register: _certspotter_absent_hooks
 
-    - name: "Assert absent hook does not exist"
+    - name: "Assert absent and retired hooks were not deployed"
       ansible.builtin.assert:
         that:
-          - not _certspotter_removed_hook.stat.exists
-        fail_msg: "hooks.d/99-removed must not exist"
+          - not _hook_result.stat.exists
+        fail_msg: "{{ _hook_result._hook_relpath }} must not exist"
         quiet: true
+      loop: '{{ _certspotter_absent_hooks.results }}'
+      loop_control:
+        loop_var: _hook_result
+        label: '{{ _hook_result._hook_relpath }}'
 
     - name: "Read the certspotter systemd unit"
       ansible.builtin.slurp:

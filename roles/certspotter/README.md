@@ -17,10 +17,9 @@ and dispatch alerts when matching certificates or monitoring errors occur.
    (`certspotter_install_source: existing` + `certspotter_bin`).
 2. Creates a dedicated system user and group (`certspotter:certspotter`) along
    with its state and cache directories.
-3. Renders `watchlist` (and optionally `email_recipients`), deploys shared
-   hook engines into `lib/`, deploys thin wrappers or custom scripts into
-   `hooks.d/`, and writes all hook credentials and channel configs to a `0600`
-   `root:root` `.env` file loaded by systemd via `EnvironmentFile=`.
+3. Renders `watchlist` and optional `email_recipients`, installs enabled
+   Apprise and custom hooks, and writes hook environment variables to a
+   `0600 root:root` file loaded by systemd via `EnvironmentFile=`.
 4. Deploys `/etc/systemd/system/certspotter.service` (overriding any
    package-shipped unit), enables it, and starts it.
 5. Removes the service, unit, config, state/cache directories, service account,
@@ -96,12 +95,6 @@ experimental.
 
 ## Notification Channels
 
-External webhook and custom script hooks are declared as a unified list of
-dicts in `certspotter_hooks`. Multiple hooks of the same `type` are supported
-(for example separate bots or event routing via per-hook `events`), and each
-built-in hook fans out across all configured `channels` without aborting on an
-individual channel failure.
-
 - **Apprise (`certspotter_notify_enabled: true`)**. The built-in
   `hooks.d/10-apprise` hook uses the global notification event filter and host
   label. Install Apprise 2.x on the target with
@@ -119,21 +112,11 @@ individual channel failure.
     so they survive teardown.
   - Use tags to select destinations from an existing config. The hook passes
     the message body over stdin and uses Apprise's memory storage mode under the
-    hardened service. Its wall-clock timeout is independent of the Telegram
-    and DingTalk hooks' network timeout.
-- **Telegram Bot (`type: telegram`)**: zero-dependency Python 3 stdlib engine
-  at `lib/hook-telegram.py` invoked by `hooks.d/<name>`. Sends HTML-formatted
-  alerts to one or more `(chat_id, thread_id)` channels sharing a `bot_token`,
-  with optional per-channel `disable_notification` / `disable_web_page_preview`
-  overrides and custom `api_base_url`.
-- **DingTalk Webhook Bot (`type: dingtalk`)**: zero-dependency Python 3 stdlib
-  engine at `lib/hook-dingtalk.py` invoked by `hooks.d/<name>`. Sends Markdown
-  alerts to one or more robot channels, each with its own `webhook_url`,
-  optional HMAC-SHA256 `secret`, `keyword`, `at_mobiles`, and `is_at_all`.
-- **Custom Hooks (`type: custom`)**: deploys an executable script into
-  `hooks.d/<name>` from either a controller file path (`src`, relative or
-  absolute) or inline `content`, with optional `env` secrets written into
-  `certspotter_env_file`. Set `state: absent` on an entry to remove it.
+    hardened service.
+- **Custom Hooks**. Each `certspotter_hooks` entry with `type: custom` deploys an
+  executable script into `hooks.d/<name>` from either a controller file path
+  (`src`, relative or absolute) or inline `content`, with optional `env` secrets
+  written into `certspotter_env_file`. Set `state: absent` on an entry to remove it.
 - **Native Email (`email_recipients` / `sendmail`)**: configured via
   `certspotter_email_recipients` and delivered by the host's `/usr/sbin/sendmail`
   provider (managed separately by a host-level mail role such as `msmtp-mta`,
@@ -156,8 +139,7 @@ Apprise notifications require Python 3 and an externally installed Apprise 2.x C
   newer in `go.mod`, handled automatically by Go 1.21+ `GOTOOLCHAIN=auto`).
 - For `certspotter_install_source: existing`: an executable `certspotter` binary
   at `certspotter_bin`.
-- The managed node must run `systemd` and have `/usr/bin/python3` available
-  (standard on Debian 12/13) when Telegram or DingTalk hooks are configured.
+- The managed node must run `systemd`.
 - Outbound HTTPS access to CT logs and configured webhook endpoints (optionally
   via `HTTPS_PROXY` in `certspotter_extra_env`).
 
@@ -168,9 +150,10 @@ Apprise notifications require Python 3 and an externally installed Apprise 2.x C
 | `/usr/bin/certspotter` or `/usr/local/bin/certspotter` | `root:root` `0755` | `certspotter` binary (`package`, `go_build`, or `certspotter_bin`) |
 | `/etc/certspotter/watchlist` | `root:root` `0644` | Monitored domains (`.example.com` for tree, `example.com` for exact host) |
 | `/etc/certspotter/email_recipients` | `root:root` `0644` | Native `sendmail` recipients (removed when `certspotter_email_recipients` is empty) |
-| `/etc/certspotter/certspotter.env` | `root:root` `0600` | Systemd `EnvironmentFile=` holding namespaced hook secrets and options |
-| `/etc/certspotter/lib/` | `root:root` `0755` | Hook engines for enabled Telegram, DingTalk and Apprise notifications |
-| `/etc/certspotter/hooks.d/` | `root:root` `0755` | Per-hook wrappers and custom executable scripts |
+| `/etc/certspotter/certspotter.env` | `root:root` `0600` | Systemd `EnvironmentFile=` holding hook settings and environment variables |
+| `/etc/certspotter/apprise.yml` | `root:certspotter` `0640` | Apprise configuration rendered from the configured service URLs |
+| `/etc/certspotter/lib/` | `root:root` `0755` | Apprise hook script when notifications are enabled |
+| `/etc/certspotter/hooks.d/` | `root:root` `0755` | Apprise wrapper and custom executable scripts |
 | `/etc/systemd/system/certspotter.service` | `root:root` `0644` | Hardened systemd unit |
 | `/var/lib/certspotter` | `certspotter:certspotter` `0750` | Persistent CT log checkpoints, error logs, and saved certificates |
 | `/var/cache/certspotter` | `certspotter:certspotter` `0750` | Downloaded CT log list cache |
@@ -193,29 +176,9 @@ Apprise notifications require Python 3 and an externally installed Apprise 2.x C
           - security@example.com
         certspotter_supplementary_groups:
           - msmtp
+        certspotter_notify_enabled: true
+        certspotter_notify_apprise_urls: "{{ vault_certspotter_apprise_urls }}"
         certspotter_hooks:
-          - name: 10-telegram-ops
-            type: telegram
-            events:
-              - discovered_cert
-              - error
-            telegram:
-              bot_token: "{{ vault_certspotter_telegram_bot_token }}"
-              channels:
-                - chat_id: "-1001234567890"
-                  thread_id: "42"
-                - chat_id: "-1009876543210"
-                  disable_notification: true
-          - name: 20-dingtalk-sec
-            type: dingtalk
-            dingtalk:
-              channels:
-                - webhook_url: "{{ vault_certspotter_dingtalk_webhook_url }}"
-                  secret: "{{ vault_certspotter_dingtalk_secret }}"
-                  at_mobiles:
-                    - "13800138000"
-                - webhook_url: "{{ vault_certspotter_dingtalk_ops_webhook_url }}"
-                  keyword: CT-ALERT
           - name: 90-custom
             type: custom
             src: files/certspotter-custom.sh

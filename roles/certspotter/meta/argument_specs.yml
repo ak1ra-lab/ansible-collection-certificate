@@ -5,7 +5,7 @@ argument_specs:
     description:
       - Install, configure, or remove SSLMate Cert Spotter (from the Debian package, built via ak1ra_lab.general.go_build, or
         using an existing binary) as a hardened systemd daemon running under a dedicated system account, dispatching alerts
-        via multi-channel Telegram, DingTalk, custom hooks, or native sendmail.
+        via Apprise, custom hooks, or native sendmail.
     options:
       certspotter_state:
         description: Desired deployment state. present ensures certspotter is installed and running; latest also upgrades the
@@ -98,14 +98,8 @@ argument_specs:
         elements: str
         default: []
         required: false
-      certspotter_notify_timeout:
-        description: Global network timeout in seconds used by the built-in Telegram and DingTalk hook scripts.
-        type: int
-        default: 15
-        required: false
       certspotter_notify_events:
-        description: Optional global default list of certspotter EVENT values forwarded by built-in hooks. Empty forwards all
-          events. Individual hooks can override this via their events key.
+        description: Optional list of certspotter EVENT values forwarded by the Apprise hook. Empty forwards all events.
         type: list
         elements: str
         default: []
@@ -165,24 +159,21 @@ argument_specs:
         default: markdown
         required: false
       certspotter_hooks:
-        description: List of notification hooks deployed under hooks.d/. Supports multiple hooks of the same type and
-          multi-channel fan-out inside Telegram and DingTalk hooks, with secrets stored in certspotter_env_file.
+        description: List of custom notification hooks deployed under hooks.d/, with optional environment variables
+          stored in certspotter_env_file.
         type: list
         elements: dict
         default: []
         required: false
         options:
           name:
-            description: Unique script filename inside hooks.d/ (no path separators). Also normalized into the env var
-              namespace for built-in hooks.
+            description: Unique script filename inside hooks.d/ without path separators.
             type: str
             required: true
           type:
             description: Hook implementation type.
             type: str
             choices:
-              - telegram
-              - dingtalk
               - custom
             required: true
           state:
@@ -193,94 +184,6 @@ argument_specs:
               - absent
             default: present
             required: false
-          events:
-            description: Optional list of certspotter EVENT values forwarded by this hook (overrides
-              certspotter_notify_events).
-            type: list
-            elements: str
-            required: false
-          telegram:
-            description: Telegram Bot configuration. Required when type is telegram and state is present.
-            type: dict
-            required: false
-            options:
-              bot_token:
-                description: Telegram Bot API token. Keep in Ansible Vault.
-                type: str
-                required: true
-                no_log: true
-              api_base_url:
-                description: Base URL for the Telegram Bot API.
-                type: str
-                default: https://api.telegram.org
-                required: false
-              disable_notification:
-                description: Default silent-notification setting for channels in this hook.
-                type: bool
-                default: false
-                required: false
-              disable_web_page_preview:
-                description: Default link-preview suppression setting for channels in this hook.
-                type: bool
-                default: true
-                required: false
-              channels:
-                description: Non-empty list of target Telegram chats or forum topics.
-                type: list
-                elements: dict
-                required: true
-                options:
-                  chat_id:
-                    description: Target Telegram chat ID (user, group, supergroup, or @channel).
-                    type: str
-                    required: true
-                  thread_id:
-                    description: Optional Telegram forum topic ID (message_thread_id).
-                    type: str
-                    required: false
-                  disable_notification:
-                    description: Optional per-channel override for silent notifications.
-                    type: bool
-                    required: false
-                  disable_web_page_preview:
-                    description: Optional per-channel override for disabling link previews.
-                    type: bool
-                    required: false
-          dingtalk:
-            description: DingTalk custom robot configuration. Required when type is dingtalk and state is present.
-            type: dict
-            required: false
-            options:
-              channels:
-                description: Non-empty list of DingTalk custom robot targets.
-                type: list
-                elements: dict
-                required: true
-                options:
-                  webhook_url:
-                    description: DingTalk custom robot webhook URL including access_token. Keep in Ansible Vault.
-                    type: str
-                    required: true
-                    no_log: true
-                  secret:
-                    description: Optional HMAC-SHA256 signing secret (starts with SEC). Keep in Ansible Vault.
-                    type: str
-                    required: false
-                    no_log: true
-                  keyword:
-                    description: Optional custom security keyword included when keyword mode is enabled.
-                    type: str
-                    required: false
-                  at_mobiles:
-                    description: Optional list of mobile numbers to @-mention in DingTalk notifications.
-                    type: list
-                    elements: str
-                    required: false
-                  is_at_all:
-                    description: Whether to @-mention all members in DingTalk notifications.
-                    type: bool
-                    default: false
-                    required: false
           src:
             description: Controller file path (relative or absolute) for type=custom. Mutually exclusive with content.
             type: str

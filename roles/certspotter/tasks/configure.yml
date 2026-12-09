@@ -90,77 +90,9 @@
   notify:
     - certspotter restart certspotter.service
 
-- name: "configure | Deploy shared built-in notification hook engines"
-  when: __certspotter_lib_hook['enabled'] | ansible.builtin.bool
-  ansible.builtin.copy:
-    src: "{{ __certspotter_lib_hook['src'] }}"
-    dest: "{{ __certspotter_lib_hook['dest'] }}"
-    owner: root
-    group: root
-    mode: "0755"
-  loop:
-    - name: telegram
-      enabled: "{{ __certspotter_has_telegram_hooks }}"
-      src: hook-telegram.py
-      dest: "{{ __certspotter_telegram_lib_path }}"
-    - name: dingtalk
-      enabled: "{{ __certspotter_has_dingtalk_hooks }}"
-      src: hook-dingtalk.py
-      dest: "{{ __certspotter_dingtalk_lib_path }}"
-  loop_control:
-    loop_var: __certspotter_lib_hook
-    label: "{{ __certspotter_lib_hook['name'] }}"
-  notify:
-    - certspotter restart certspotter.service
-
-- name: "configure | Remove unused built-in notification hook engines"
-  when: not (__certspotter_lib_hook['enabled'] | ansible.builtin.bool)
-  ansible.builtin.file:
-    path: "{{ __certspotter_lib_hook['dest'] }}"
-    state: absent
-  loop:
-    - name: telegram
-      enabled: "{{ __certspotter_has_telegram_hooks }}"
-      dest: "{{ __certspotter_telegram_lib_path }}"
-    - name: dingtalk
-      enabled: "{{ __certspotter_has_dingtalk_hooks }}"
-      dest: "{{ __certspotter_dingtalk_lib_path }}"
-  loop_control:
-    loop_var: __certspotter_lib_hook
-    label: "{{ __certspotter_lib_hook['name'] }}"
-  notify:
-    - certspotter restart certspotter.service
-
-- name: "configure | Deploy built-in hook wrappers under hooks.d"
-  when:
-    - (__certspotter_hook['state'] | default('present')) == 'present'
-    - __certspotter_hook['type'] in ['telegram', 'dingtalk']
-  no_log: true
-  ansible.builtin.template:
-    src: hook-wrapper.sh.j2
-    dest: "{{ __certspotter_hooks_dir }}/{{ __certspotter_hook['name'] }}"
-    owner: root
-    group: root
-    mode: "0755"
-  vars:
-    __certspotter_hook_id: "{{ __certspotter_hook['name'] | upper | ansible.builtin.regex_replace('[^A-Z0-9]+', '_') }}"
-    __certspotter_hook_script_path: >-
-      {{
-        __certspotter_telegram_lib_path
-        if __certspotter_hook['type'] == 'telegram'
-        else __certspotter_dingtalk_lib_path
-      }}
-  loop: "{{ certspotter_hooks }}"
-  loop_control:
-    loop_var: __certspotter_hook
-    label: "{{ __certspotter_hook['name'] }}"
-  notify:
-    - certspotter restart certspotter.service
-
 - name: "configure | Deploy custom certspotter hooks from file src"
   when:
     - (__certspotter_hook['state'] | default('present')) == 'present'
-    - __certspotter_hook['type'] == 'custom'
     - __certspotter_hook['src'] is defined
   no_log: true
   ansible.builtin.copy:
@@ -179,7 +111,6 @@
 - name: "configure | Deploy custom certspotter hooks from inline content"
   when:
     - (__certspotter_hook['state'] | default('present')) == 'present'
-    - __certspotter_hook['type'] == 'custom'
     - __certspotter_hook['content'] is defined
   no_log: true
   ansible.builtin.copy:
