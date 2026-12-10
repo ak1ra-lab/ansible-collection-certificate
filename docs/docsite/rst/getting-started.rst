@@ -13,7 +13,7 @@ Create a ``requirements.yml`` in the consuming repository:
    ---
    collections:
      - name: ak1ra_lab.certificate
-       version: ">=0.2.0"
+       version: ">=0.3.0"
 
 Install into the project-local collections path:
 

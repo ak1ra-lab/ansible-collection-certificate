@@ -1,6 +1,6 @@
 [project]
 name = "ansible-collection-certificate"
-version = "0.2.0"
+version = "0.3.0"
 description = "Development tooling for the ak1ra_lab.certificate Ansible collection"
 requires-python = ">=3.11"
 dependencies = []

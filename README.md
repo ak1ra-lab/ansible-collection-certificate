@@ -69,7 +69,7 @@ Or pin it in a consumer `requirements.yml`:
 ---
 collections:
   - name: ak1ra_lab.certificate
-    version: ">=0.2.0"
+    version: ">=0.3.0"
 ```
 
 ```shell
@@ -98,8 +98,8 @@ releases are limited to compatible fixes.
 - The `galaxy.yml` version, the Git tag (`vX.Y.Z`), and the changelog release
   must match for every release.
 
-See the [v0.2.0 release notes](CHANGELOG.rst) for changes to platform
-support and migration guidance for existing acme-dns registries.
+See the [v0.3.0 release notes](CHANGELOG.rst) for the Cert Spotter hook
+migration to Apprise and earlier upgrade guidance.
 
 ## Communication
 

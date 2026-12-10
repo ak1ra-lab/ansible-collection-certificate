@@ -1,0 +1,6 @@
+---
+release_summary: >-
+  Add opt-in Apprise notification support to ``certbot`` and ``certspotter``,
+  replacing the legacy built-in Telegram and DingTalk Cert Spotter hooks. This
+  release also hardens the ``certbot_apt`` Molecule scenario and aligns the
+  local ``just`` tooling recipes.

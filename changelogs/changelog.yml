@@ -156,3 +156,47 @@ releases:
     - role-upgrade-notes.yml
     - sanity-ignore-2.22-2.23.yml
     release_date: '2026-12-02'
+  0.3.0:
+    changes:
+      breaking_changes:
+      - 'Remove the built-in ``telegram`` and ``dingtalk`` types from ``certspotter_hooks``,
+        their per-hook ``events`` option, and ``certspotter_notify_timeout``. Use
+        the opt-in Apprise hook for webhook notifications and ``type: custom`` for
+        executable scripts. Before upgrading an existing host, remove the old Telegram
+        and DingTalk entries from inventory and their deployed wrappers from ``hooks.d/``.
+        Also remove ``lib/hook-telegram.py`` and ``lib/hook-dingtalk.py`` under ``certspotter_config_dir``.'
+      minor_changes:
+      - Add an opt-in Apprise notification hook for Cert Spotter. The role uses an
+        externally installed Apprise CLI with a role-managed or caller-provided notification
+        config.
+      - Add opt-in Apprise notifications for Certbot renewals and renewal failures.
+        The role uses an externally installed Apprise CLI with a role-managed or caller-provided
+        notification config.
+      - Renamed the ``just ansible-collection-install`` recipe to ``just collections-install``
+        to match the playbook project.
+      - The ``certbot_apt`` Molecule scenario now dumps the certbot, Pebble and challenge
+        test server logs when the role fails. Molecule destroys the containers after
+        a failed sequence and the role hides the certbot output when external account
+        binding is configured, so failures previously left only an exit code.
+      - The ``certbot_apt`` Molecule scenario now waits for the challenge test server
+        and the Pebble ACME directory to answer before converging, and registers the
+        scenario domain explicitly instead of relying on the default DNS answer. Waiting
+        on listening ports alone let converge race the services' startup.
+      - The ``just collections-install`` recipe now installs the released collection
+        from Galaxy for a consumer-style check, while ``just collections-install-local``
+        installs the working tree and the test-only collections and overlays the sibling
+        ``ak1ra_lab.general`` checkout when it exists.
+      - The ``just typecheck``, ``just docs-lint``, ``just docs-build``, ``just ansible-lint``,
+        and ``just molecule-*`` recipes use the local collection installed by ``just
+        collections-install-local``.
+      release_summary: Add opt-in Apprise notification support to ``certbot`` and
+        ``certspotter``, replacing the legacy built-in Telegram and DingTalk Cert
+        Spotter hooks. This release also hardens the ``certbot_apt`` Molecule scenario
+        and aligns the local ``just`` tooling recipes.
+    fragments:
+    - 0.3.0-release-summary.yml
+    - certbot-apprise-notify.yml
+    - certbot-apt-prepare-readiness.yml
+    - certspotter-apprise-notify.yml
+    - tooling-fmt-lint.yml
+    release_date: '2026-12-10'
