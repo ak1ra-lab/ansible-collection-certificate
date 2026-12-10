@@ -33,6 +33,7 @@ parent paths.
 ```shell
 just fmt
 just typecheck
+just secret-scan
 uv run ansible-lint
 uv run tox list --ansible
 uv run tox -e sanity-py3.13-2.21 --ansible
